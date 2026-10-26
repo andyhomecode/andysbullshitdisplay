@@ -671,6 +671,10 @@ This project is open-source. See the original repository for licensing details.
 Feel free to submit issues or pull requests for improvements!
 
 ## Version
+ - version 8.7
+ - Oct 26, 2026
+ - Retirement countdown drops a shift at 3pm on its day. ONE MORE DAY, then RETIRED, party modes take over the display until 12:01am Thanksgiving. `DEMO_RETIREMENT_PARTY` plays both at boot.
+ - Glitch transition: random dim segments flicker, speeding up into a frame or slowing down out of one.
  - version 8.6
  - Oct 19, 2026
  - Train header: `E B'WAY` rolls through as a two-car train, like the bus.

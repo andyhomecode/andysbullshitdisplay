@@ -889,6 +889,34 @@ void rippleMorph(const String &from, const String &to, int stepMs = 60) {
   }
 }
 
+// A fresh random spread of lit segments every flash, like the board caught
+// mid-scramble by a reset, flickers dimly over the display. speedUp: it
+// flickers over `from` slowly, then faster and faster, and lands on `to` --
+// starting up. Otherwise it flickers over `to`, fast then slower and slower
+// -- winding down.
+#define GLITCH_DENSITY 0.45f
+#define GLITCH_BRIGHT  3
+const int GLITCH_MS[] = {200, 100, 75, 50, 35, 25, 15, 10};
+#define NUM_GLITCH_MS (sizeof(GLITCH_MS) / sizeof(GLITCH_MS[0]))
+
+void glitchFlash(const String &from, const String &to, bool speedUp) {
+  uint16_t base[8], segs[8];
+  glyphsOf(speedUp ? from : to, base);
+  uint8_t full = g_bright;
+  for (size_t k = 0; k < NUM_GLITCH_MS; k++) {
+    int ms = GLITCH_MS[speedUp ? k : NUM_GLITCH_MS - 1 - k];
+    for (int i = 0; i < 8; i++) segs[i] = randomSegs(GLITCH_DENSITY);
+    setBrightnessBoth(GLITCH_BRIGHT);
+    writeSegs(segs);
+    delay(ms);
+    setBrightnessBoth(full);
+    writeSegs(base);
+    delay(ms);
+  }
+  glyphsOf(to, segs);
+  writeSegs(segs);
+}
+
 struct Transition {
   const char *name;
   void (*run)(const String &from, const String &to);
@@ -904,6 +932,8 @@ const Transition TRANSITIONS[] = {
   {"PISTON <", [](const String &f, const String &t) { pistons(f, t, 1); }},
   {"PISTON ?", [](const String &f, const String &t) { pistons(f, t, 2); }},
   {"MORPH",    [](const String &f, const String &t) { segmentMorph(f, t); }},
+  {"GLITCH >", [](const String &f, const String &t) { glitchFlash(f, t, true); }},
+  {"GLITCH <", [](const String &f, const String &t) { glitchFlash(f, t, false); }},
 };
 #define NUM_TRANSITIONS (sizeof(TRANSITIONS) / sizeof(TRANSITIONS[0]))
 
@@ -5104,14 +5134,23 @@ bool showSonos(long) {
 // |  _ <  __/ |_| | | |  __/ | | | | |  __/ | | | |_
 // |_| \_\___|\__|_|_|  \___|_| |_| |_|\___|_| |_|\__|
 //
-// Michele's last shifts at MyEyeDoctor (2026). Retirement starts the day
-// after the last one.
+// Michele's last shifts at MyEyeDoctor (2026). A shift stops counting at
+// RETIRE_SHIFT_DONE_HOUR on its day; retirement starts when the last one does.
 const uint8_t RETIRE_WORK_DAYS[][2] = {  // {month, day}
   {10, 6}, {10, 8}, {10, 9}, {10, 16}, {10, 20}, {10, 22}, {10, 23}, {10, 24},
   {10, 27}, {10, 29}, {10, 30}, {11, 3}, {11, 5}, {11, 6}, {11, 7}, {11, 10},
   {11, 19}, {11, 20}, {11, 21}, {11, 24},
 };
 #define RETIRE_YEAR 2026
+#define RETIRE_SHIFT_DONE_HOUR 15  // 3pm local
+// Party modes take over the whole display: ONE MORE DAY from the
+// second-to-last shift's 3pm, RETIRED from the last one's, until 12:01am
+// Thanksgiving morning.
+#define RETIRE_PARTY_END_MONTH 11
+#define RETIRE_PARTY_END_DAY   26
+#define RETIRE_PARTY_END_MIN   1   // minutes past midnight
+// Run each party once at boot, to see them before the day. Set to 0 after.
+#define DEMO_RETIREMENT_PARTY 0
 #define NUM_RETIRE_WORK_DAYS (sizeof(RETIRE_WORK_DAYS) / sizeof(RETIRE_WORK_DAYS[0]))
 
 const char *const RETIRE_BANNERS[] = {
@@ -5120,22 +5159,88 @@ const char *const RETIRE_BANNERS[] = {
   "WE DO WHAT WE WANT", "WALKS TO INFRASTRUCTURE", "NO MORE WORK", "PEACE OUT",
 };
 
+int retireShiftsLeft(const struct tm &tmNow) {
+  long today = daysFromCivil(tmNow.tm_year + 1900, tmNow.tm_mon + 1, tmNow.tm_mday);
+  int work = 0;
+  for (size_t i = 0; i < NUM_RETIRE_WORK_DAYS; i++) {
+    long shift = daysFromCivil(RETIRE_YEAR, RETIRE_WORK_DAYS[i][0], RETIRE_WORK_DAYS[i][1]);
+    if (shift > today || (shift == today && tmNow.tm_hour < RETIRE_SHIFT_DONE_HOUR)) work++;
+  }
+  return work;
+}
+
+enum RetirePartyMode { PARTY_NONE, PARTY_ONE_MORE_DAY, PARTY_RETIRED };
+
+// Needs NTP: without a real clock it's never party time.
+RetirePartyMode retirementParty(long nowEpoch) {
+  if (nowEpoch < 1700000000L) return PARTY_NONE;
+  time_t t = (time_t)nowEpoch;
+  struct tm tmNow;
+  localtime_r(&t, &tmNow);
+  long nowMin = daysFromCivil(tmNow.tm_year + 1900, tmNow.tm_mon + 1, tmNow.tm_mday) * 1440L +
+                tmNow.tm_hour * 60 + tmNow.tm_min;
+  long endMin = daysFromCivil(RETIRE_YEAR, RETIRE_PARTY_END_MONTH, RETIRE_PARTY_END_DAY) * 1440L +
+                RETIRE_PARTY_END_MIN;
+  if (nowMin >= endMin) return PARTY_NONE;
+  switch (retireShiftsLeft(tmNow)) {
+    case 1:  return PARTY_ONE_MORE_DAY;
+    case 0:  return PARTY_RETIRED;
+    default: return PARTY_NONE;
+  }
+}
+
+// Every transition in turn brings each of `frames` (up to 7 columns, so the
+// last can shake) in over the one before, gives the last a shake, pulse or
+// arrow, and takes it out to blank. Then the first slides in, `banner`
+// scrolls through, the last blinks, and each fades up and out.
+void showParty(const char *const frames[], int n, const char *banner) {
+  String blank = "        ";
+  fadeBrightnessBoth(BRIGHT_FULL, 8);
+  for (size_t i = 0; i < NUM_TRANSITIONS; i++) {
+    for (int f = 0; f < n; f++) {
+      String next = center8(frames[f]);
+      TRANSITIONS[i].run(g_frame, next);
+      g_frame = next;
+      delay(800);
+    }
+    switch (i % 4) {
+      case 0: shakeText(frames[n - 1], 0); break;
+      case 1: pulse(); break;
+      default: HIGHLIGHTS[i % 4 - 2].run(g_frame); break;
+    }
+    delay(800);
+    TRANSITIONS[i].run(g_frame, blank);
+    g_frame = blank;
+  }
+  showFrame(center8(frames[0]), 1500);
+  scrollAcross(banner);
+  showFrame(center8(frames[n - 1]), 0);
+  blink(true);
+  delay(3000);
+  blink(false);
+  for (int f = 0; f < n; f++) fadeInOut(center8(frames[f]), 1200);
+}
+
+const char *const ONE_MORE_DAY_FRAMES[] = {"ONE", "MORE", "DAY"};
+const char *const RETIRED_FRAMES[] = {"RETIRED"};
+
+void showRetirementParty(RetirePartyMode mode) {
+  if (mode == PARTY_ONE_MORE_DAY) showParty(ONE_MORE_DAY_FRAMES, 3, "ONE MORE DAY  ONE MORE DAY");
+  else showParty(RETIRED_FRAMES, 1, "RETIRED RETIRED RETIRED");
+}
+
 // RETIRED scrambles in, shakes like the quake tag and pulses like NEWS; WORK
-// (shifts left, today's included) pushes it out as "18 DAYS", a random banner
+// (shifts left, today's until 3pm) pushes it out as "18 DAYS", a random banner
 // rides through, then the days and RETIRED push back in and RETIRED pulses
 // again and scrambles away.
 // Down to the last shift, just a blinking ONE MORE DAY; after it, RETIRED!
-// for the rest of the year.
+// for the rest of the year. (The party modes cover both until Thanksgiving.)
 bool showRetirement(long nowEpoch) {
   time_t t = (time_t)nowEpoch;
   struct tm tmNow;
   localtime_r(&t, &tmNow);
-  long today = daysFromCivil(tmNow.tm_year + 1900, tmNow.tm_mon + 1, tmNow.tm_mday);
 
-  int work = 0;
-  for (size_t i = 0; i < NUM_RETIRE_WORK_DAYS; i++) {
-    if (daysFromCivil(RETIRE_YEAR, RETIRE_WORK_DAYS[i][0], RETIRE_WORK_DAYS[i][1]) >= today) work++;
-  }
+  int work = retireShiftsLeft(tmNow);
   if (work == 0) {
     if (tmNow.tm_year + 1900 != RETIRE_YEAR) return false;
     fadeInOut("RETIRED!", 2000);
@@ -5337,9 +5442,13 @@ void setup() {
   // title screen
   showText("github.com/andyhomecode/ads-b-esp32");
   showText("Andy's Bullshit Display");
-  showText(" V 8.6");
+  showText(" V 8.7");
 #if DEMO_TRANSITIONS
   demoTransitions();
+#endif
+#if DEMO_RETIREMENT_PARTY
+  showRetirementParty(PARTY_ONE_MORE_DAY);
+  showRetirementParty(PARTY_RETIRED);
 #endif
 #if DEMO_MATHQUIZ
   for (int i = 0; i < 15; i++) showMathQuiz(0);
@@ -5506,6 +5615,14 @@ void loop() {
     }
 
     if (g_wifiConnected) {
+
+      // Michele's retirement party takes over the whole display: no fetches,
+      // no feeds. NTP keeps the clock current on its own.
+      RetirePartyMode party = retirementParty((long)time(nullptr));
+      if (party != PARTY_NONE) {
+        showRetirementParty(party);
+        return;
+      }
 
       //        _______________
       //   _____|_[]_[]_[]_[]__|__
