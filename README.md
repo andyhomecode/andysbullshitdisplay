@@ -23,6 +23,9 @@ Waaaay too much info to be useful on a 8-character display, but why not.
 - **Retirement countdown**: first every cycle, `RETIRED` scrambles in and
   shakes, then shifts left until Michele retires (`18 DAYS`) around a random banner;
   `ONE MORE DAY` before the last shift, `RETIRED!` after it through New Year's.
+- **GTA VI countdown**: one cycle in 10, right after the retirement countdown,
+  `NATE`, `GTA VI`, `DAYS 23`, `+ 14 HRS`, `GTA VI` with glitches, shakes and arrows. Every cycle the day
+  before (`TOMORROW`) and on Nov 19 (`IT IS FINALLY HERE`); nothing after.
 - **Display cycle**: every cycle shows the retirement countdown, then any urgent alert (NWS, NYC OEM, Tokyo
   quake, emergency squawk, aurora), then the plane if there is one, then
   what the Sonos is playing, then `RANDOM_FEEDS_PER_CYCLE` (3) other feeds picked at random from those with
@@ -671,6 +674,9 @@ This project is open-source. See the original repository for licensing details.
 Feel free to submit issues or pull requests for improvements!
 
 ## Version
+ - version 8.8
+ - Oct 27, 2026
+ - Nate's GTA VI countdown, one cycle in 10; every cycle for TOMORROW and launch day. `DEMO_GTA` plays all three at boot.
  - version 8.7
  - Oct 26, 2026
  - Retirement countdown drops a shift at 3pm on its day. ONE MORE DAY, then RETIRED, party modes take over the display until 12:01am Thanksgiving. `DEMO_RETIREMENT_PARTY` plays both at boot.

@@ -5271,6 +5271,138 @@ bool showRetirement(long nowEpoch) {
 }
 
 
+//   ____ _____  _    __     _____
+//  / ___|_   _|/ \   \ \   / /_ _|
+// | |  _  | | / _ \   \ \ / / | |
+// | |_| | | |/ ___ \   \ V /  | |
+//  \____| |_/_/   \_\   \_/  |___|
+//
+// Nate's countdown to GTA VI, from midnight local on release day. The
+// countdown shows one cycle in GTA_ODDS, right after the retirement
+// countdown; the day before and the day itself show every cycle. Nothing
+// after that.
+#define GTA_RELEASE_YEAR  2026
+#define GTA_RELEASE_MONTH 11
+#define GTA_RELEASE_DAY   19
+#define GTA_ODDS 10
+// Run each once at boot, to see them. Set to 0 after.
+#define DEMO_GTA 0
+
+const String GTA_NATE = "  NATE  ", GTA_VI = " GTA VI ";  // centered
+
+// Lands `to` over whatever's showing through a random transition.
+void gtaLand(const String &to) {
+  TRANSITIONS[random(NUM_TRANSITIONS)].run(g_frame, to);
+  g_frame = to;
+}
+
+// NATE glitches in, shakes and takes an arrow.
+void gtaNate() {
+  fadeBrightnessBoth(BRIGHT_FULL, 8);
+  glitchFlash(g_frame, GTA_NATE, true);
+  g_frame = GTA_NATE;
+  shakeText("NATE", 0);
+  arrowHighlight(GTA_NATE, true);
+  delay(700);
+}
+
+// GTA VI blinks a while, then glitches out.
+void gtaBlinkOut(int blinkMs) {
+  blink(true);
+  delay(blinkMs);
+  blink(false);
+  glitchFlash(g_frame, "        ", false);
+  g_frame = "        ";
+}
+
+// NATE; GTA VI ripples in and pulses; "DAYS 23" lands and shakes, "+ 14 HRS"
+// lands between arrows both ways, and GTA VI comes back to blink.
+void showGtaCountdown(long minLeft) {
+  String days = "DAYS " + String(minLeft / 1440);
+  String hrs  = center8("+ " + String(minLeft % 1440 / 60) + " HRS");
+
+  gtaNate();
+  rippleMorph(g_frame, GTA_VI);
+  g_frame = GTA_VI;
+  pulse();
+  arrowHighlight(GTA_VI, false);
+  delay(700);
+
+  gtaLand(center8(days));
+  shakeText(days, 0);
+  arrowHighlight(g_frame, true);
+  delay(1200);
+
+  gtaLand(hrs);
+  arrowHighlight(hrs, false);
+  arrowHighlight(hrs, true);
+  delay(1200);
+
+  gtaLand(GTA_VI);
+  gtaBlinkOut(2500);
+}
+
+// NATE; GTA VI shutters in and pulses; TOMORROW glitches in slowly, takes
+// arrows both ways and blinks; GTA VI pulses again and blinks out.
+void showGtaTomorrow() {
+  gtaNate();
+  shutterMorph(g_frame, GTA_VI, true, 80);
+  g_frame = GTA_VI;
+  pulse();
+  delay(500);
+
+  glitchFlash(g_frame, "TOMORROW", true);
+  g_frame = "TOMORROW";
+  delay(500);
+  arrowHighlight(g_frame, true);
+  arrowHighlight(g_frame, false);
+  arrowHighlight(g_frame, true);
+  blink(true);
+  delay(2000);
+  blink(false);
+
+  gtaLand(GTA_VI);
+  pulse();
+  gtaBlinkOut(2000);
+}
+
+// NATE; IT IS, FINALLY and HERE each land and shake; then GTA VI ripples in
+// and pulses, and pulses, and pulses.
+const char *const GTA_HERE_FRAMES[] = {"IT IS", "FINALLY", "HERE"};
+
+void showGtaLaunchDay() {
+  gtaNate();
+  for (const char *f : GTA_HERE_FRAMES) {
+    gtaLand(center8(f));
+    shakeText(f, 900);
+  }
+  rippleMorph(g_frame, GTA_VI, 120);
+  g_frame = GTA_VI;
+  for (int i = 0; i < 4; i++) pulse();
+  arrowHighlight(GTA_VI, true);
+  arrowHighlight(GTA_VI, false);
+  for (int i = 0; i < 2; i++) pulse();
+  gtaBlinkOut(3000);
+}
+
+// Picks by local calendar day. Needs a real clock.
+bool showGta(long nowEpoch) {
+  if (nowEpoch < 1700000000L) return false;
+  time_t t = (time_t)nowEpoch;
+  struct tm tmNow;
+  localtime_r(&t, &tmNow);
+  long today = daysFromCivil(tmNow.tm_year + 1900, tmNow.tm_mon + 1, tmNow.tm_mday);
+  long release = daysFromCivil(GTA_RELEASE_YEAR, GTA_RELEASE_MONTH, GTA_RELEASE_DAY);
+  if (today > release) return false;
+  if (today == release)          showGtaLaunchDay();
+  else if (today == release - 1) showGtaTomorrow();
+  else if (random(GTA_ODDS) == 0)
+    showGtaCountdown((release - today) * 1440L - tmNow.tm_hour * 60 - tmNow.tm_min);
+  else return false;
+  return true;
+}
+
+
 // __        ___ _____ _   ___         ____             __ _
 // \ \      / (_)  ___(_) / _ \ ___   / ___|___  _ __  / _(_) __ _
 //  \ \ /\ / /| | |_  | | | | / __| | |   / _ \| '_ \| |_| |/ _` |
@@ -5442,13 +5574,18 @@ void setup() {
   // title screen
   showText("github.com/andyhomecode/ads-b-esp32");
   showText("Andy's Bullshit Display");
-  showText(" V 8.7");
+  showText(" V 8.8");
 #if DEMO_TRANSITIONS
   demoTransitions();
 #endif
 #if DEMO_RETIREMENT_PARTY
   showRetirementParty(PARTY_ONE_MORE_DAY);
   showRetirementParty(PARTY_RETIRED);
+#endif
+#if DEMO_GTA
+  showGtaCountdown(23 * 1440L + 14 * 60);  // "DAYS 23", "+ 14 HRS"
+  showGtaTomorrow();
+  showGtaLaunchDay();
 #endif
 #if DEMO_MATHQUIZ
   for (int i = 0; i < 15; i++) showMathQuiz(0);
@@ -5703,6 +5840,7 @@ void loop() {
 
       // Every cycle: Michele's retirement countdown, ahead of everything...
       showRetirement(nowEpoch);
+      showGta(nowEpoch);
 
       // ...then urgent alerts (NWS, NYC OEM, Tokyo quake, squawks, aurora) if
       // present...
