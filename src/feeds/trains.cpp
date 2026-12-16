@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 //  _____             _
 // |_   _| __ __ _ ___(_)_ __  ___
@@ -11,6 +10,7 @@
 
 #define API_URL_BASE   "https://api.wheresthefuckingtrain.com/by-id/"
 #define REFETCH_MS     30000  // re-hit the server about this often; the display loops faster
+#define TRAINS_MAX_AGE_MS 300000  // 5 min without an answer and we stop guessing
 
 // One cached F arrival: absolute epoch + which way it's headed ('U' uptown /
 // 'D' downtown). Both directions get merged into one soonest-first list.
@@ -28,81 +28,60 @@ static bool         g_haveTrainData  = false;
 
 // Hit the JSON proxy and refill g_trains/g_trainCount. Unlike the other
 // feeds' RefetchTimer-gated fetches, this keeps retrying every time the
-// trains get picked (not just every REFETCH_MS) until the first parse
-// succeeds, since a stale/empty countdown is worse than an extra request.
+// trains get picked (not just every REFETCH_MS) while it's failing, since a
+// stale countdown is worse than an extra request. A failed fetch keeps the
+// trains we had; trainsAreFresh() decides how long they're still worth showing.
 static void fetchTrains() {
   if (g_haveTrainData && millis() - g_lastTrainFetchMs < REFETCH_MS) return;
 
-  progBegin();
-  // Make HTTP GET to the MTA JSON proxy
-  HTTPClient http;
-  http.begin(String(API_URL_BASE) + STOP_ID);
-  int httpCode = http.GET();
-  if (httpCode == HTTP_CODE_OK) {
-    String payload = http.getString();
-    Serial.println(payload);
+  JsonDocument doc;
+  if (!fetchJson({"TRAINS", String(API_URL_BASE) + STOP_ID}, doc)) return;
 
-    // Parse JSON
-    JsonDocument doc;
-    DeserializationError error = deserializeJson(doc, payload);
-    if (error) {
-      Serial.print("JSON parse error: ");
-      Serial.println(error.c_str());
-      progEnd();
-      blink(true);
-    } else {
-      blink(false);
-
-      // "now" from NTP, or fall back to the feed's own update time
-      long nowEpoch = (long)time(nullptr);
-      if (nowEpoch < CLOCK_VALID) {
-        nowEpoch = isoToEpoch(doc["updated"] | "");
-      }
-
-      // N == northbound (uptown), S == southbound (downtown / Brooklyn).
-      // Take up to NUM_TRAINS from each, tagged with direction; the feed
-      // occasionally lists a stray non-F route here, so keep F only.
-      g_trainCount = 0;
-      struct { const char *key; char dir; } dirs[] = {{"N", 'U'}, {"S", 'D'}};
-      for (auto &d : dirs) {
-        int added = 0;
-        for (JsonObject t : doc["data"][0][d.key].as<JsonArray>()) {
-          if (added >= NUM_TRAINS) break;
-          if (String(t["route"] | "") != "F") continue;
-          long e = isoToEpoch(t["time"] | "");
-          if (e > 0) {
-            g_trains[g_trainCount].epoch = e;
-            g_trains[g_trainCount].dir   = d.dir;
-            g_trainCount++;
-            added++;
-          }
-        }
-      }
-
-      // Sort soonest-first (tiny list, plain insertion sort).
-      for (int a = 1; a < g_trainCount; a++) {
-        TrainArrival cur = g_trains[a];
-        int b = a - 1;
-        while (b >= 0 && g_trains[b].epoch > cur.epoch) {
-          g_trains[b + 1] = g_trains[b];
-          b--;
-        }
-        g_trains[b + 1] = cur;
-      }
-
-      g_trainFetchEpoch  = nowEpoch;
-      g_lastTrainFetchMs = millis();
-      g_haveTrainData    = true;
-      progEnd();
-    }
-  } else {
-    Serial.printf("HTTP error: %d\n", httpCode);
-    progEnd();
-    showText("HTTP " + String(httpCode));
-    blink(true);
-    ESP.restart();  // oh well
+  // "now" from NTP, or fall back to the feed's own update time
+  long nowEpoch = (long)time(nullptr);
+  if (nowEpoch < CLOCK_VALID) {
+    nowEpoch = isoToEpoch(doc["updated"] | "");
   }
-  http.end();
+
+  // N == northbound (uptown), S == southbound (downtown / Brooklyn).
+  // Take up to NUM_TRAINS from each, tagged with direction; the feed
+  // occasionally lists a stray non-F route here, so keep F only.
+  g_trainCount = 0;
+  struct { const char *key; char dir; } dirs[] = {{"N", 'U'}, {"S", 'D'}};
+  for (auto &d : dirs) {
+    int added = 0;
+    for (JsonObject t : doc["data"][0][d.key].as<JsonArray>()) {
+      if (added >= NUM_TRAINS) break;
+      if (String(t["route"] | "") != "F") continue;
+      long e = isoToEpoch(t["time"] | "");
+      if (e > 0) {
+        g_trains[g_trainCount].epoch = e;
+        g_trains[g_trainCount].dir   = d.dir;
+        g_trainCount++;
+        added++;
+      }
+    }
+  }
+
+  // Sort soonest-first (tiny list, plain insertion sort).
+  for (int a = 1; a < g_trainCount; a++) {
+    TrainArrival cur = g_trains[a];
+    int b = a - 1;
+    while (b >= 0 && g_trains[b].epoch > cur.epoch) {
+      g_trains[b + 1] = g_trains[b];
+      b--;
+    }
+    g_trains[b + 1] = cur;
+  }
+
+  g_trainFetchEpoch  = nowEpoch;
+  g_lastTrainFetchMs = millis();
+  g_haveTrainData    = true;
+  Serial.printf("TRAINS: %d\n", g_trainCount);
+}
+
+static bool trainsAreFresh() {
+  return g_haveTrainData && millis() - g_lastTrainFetchMs < TRAINS_MAX_AGE_MS;
 }
 
 // The station name rides through, roofed over, mid the lead car of a two-car
@@ -120,7 +99,7 @@ static void showTrainHeader() {
 // (down arrowhead "\|/" up top = downtown, up arrowhead "/|\" low = uptown).
 // A single "NO F TRN" if nothing's running.
 static bool showArrivals(long nowEpoch) {
-  if (!g_haveTrainData) return false;
+  if (!trainsAreFresh()) return false;
   showTrainHeader();
 
   if (g_trainCount == 0) {
@@ -129,6 +108,7 @@ static bool showArrivals(long nowEpoch) {
   }
 
   for (int i = 0; i < g_trainCount; i++) {
+    if (g_trains[i].epoch < nowEpoch - 60) continue;  // long gone
     long mins = (g_trains[i].epoch - nowEpoch + 30) / 60;
     char dirCh = (g_trains[i].dir == 'U') ? GLYPH_UP_CH : GLYPH_DOWN_CH;
 
@@ -150,4 +130,4 @@ long trainsClock() {
   return g_trainFetchEpoch + (long)((millis() - g_lastTrainFetchMs) / 1000);
 }
 
-const Feed trainsFeed = {"trains", showArrivals, [] { return g_haveTrainData; }, fetchTrains, 0};
+const Feed trainsFeed = {"trains", showArrivals, trainsAreFresh, fetchTrains, 0};
