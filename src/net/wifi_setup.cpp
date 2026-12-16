@@ -50,7 +50,7 @@ static const char *htmlTemplate =
   "    <label for=\"ssid\">SSID:</label><br>\n"
   "    <input type=\"text\" id=\"ssid\" name=\"ssid\" value=\"%s\"><br><br>\n"
   "    <label for=\"password\">Password:</label><br>\n"
-  "    <input type=\"password\" id=\"password\" name=\"password\" value=\"%s\"><br><br>\n"
+  "    <input type=\"password\" id=\"password\" name=\"password\" placeholder=\"blank = keep the saved one\"><br><br>\n"
   "    <input type=\"submit\" value=\"Save\">\n"
   "  </form>\n"
   "</body>\n"
@@ -113,7 +113,7 @@ void startAccessPoint() {
   Serial.printf("AP started. IP: %s\n", IP.toString().c_str());
 
   char tempOut[20];
-  sprintf(tempOut, "IP %s", IP.toString());
+  sprintf(tempOut, "IP %s", IP.toString().c_str());
 
   for (int i = 0; i < 3; i++)
     showText(tempOut);
@@ -121,17 +121,18 @@ void startAccessPoint() {
   dnsServer.start(53, "*", IP);
 
 
-  // load stored settings or defaults to prefill form.
+  // Prefill the form with the saved network -- but never its password: this
+  // AP is open, so anyone nearby can read the page.
   preferences.begin("wifi-creds", false);
-  const String ssid = preferences.getString("ssid", "");
-  const String password = preferences.getString("password", "");
+  String ssid = preferences.getString("ssid", "");
 
 
   Serial.printf("ssid: %s\n", ssid.c_str());
 
 
-  // Use snprintf to insert variables dynamically
-  snprintf(htmlPage, sizeof(htmlPage), htmlTemplate, ssid, password);
+  ssid.replace("&", "&amp;");
+  ssid.replace("\"", "&quot;");
+  snprintf(htmlPage, sizeof(htmlPage), htmlTemplate, ssid.c_str());
 
 
   server.on("/", HTTP_GET, []() {
@@ -142,8 +143,12 @@ void startAccessPoint() {
   // preferences saves wifi creds to non-volatile memory on the ESP32
   server.on("/save", HTTP_POST, []() {
     if (server.hasArg("ssid") && server.hasArg("password")) {
+      // No password for the same network means "keep the one you have". For a
+      // new one, it means the network is open.
+      bool sameNetwork = server.arg("ssid") == preferences.getString("ssid", "");
+      if (server.arg("password").length() || !sameNetwork)
+        preferences.putString("password", server.arg("password"));
       preferences.putString("ssid", server.arg("ssid"));
-      preferences.putString("password", server.arg("password"));
 
       server.send(200, "text/html", "<h1>Credentials Saved.</h1><p>Disconnect from setup Wi-Fi and flip switch to RUN. And catch some trains!</p>");
       delay(1000);
