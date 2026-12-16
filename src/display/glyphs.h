@@ -13,6 +13,7 @@
 //   bike     -- three columns: a wheel with a stay rising to the seat, the frame
 //               (top tube over a Y down to the pedals), a wheel under the fork
 //   doors    -- a train car's set of doors: a closed frame split down the middle
+//   moon     -- eight of them, new to waning crescent: GLYPH_MOON_CH + 0 to 7
 #define GLYPH_DOWN   (ALPHANUM_SEG_H | ALPHANUM_SEG_J | ALPHANUM_SEG_K)
 #define GLYPH_UP     (ALPHANUM_SEG_N | ALPHANUM_SEG_M | ALPHANUM_SEG_L)
 #define GLYPH_TOP    ALPHANUM_SEG_A
@@ -30,6 +31,7 @@
 #define GLYPH_DOORS (ALPHANUM_SEG_A | ALPHANUM_SEG_B | ALPHANUM_SEG_C | ALPHANUM_SEG_D | \
                      ALPHANUM_SEG_E | ALPHANUM_SEG_F | ALPHANUM_SEG_J | ALPHANUM_SEG_M)
 #define GLYPH_DOORS_CH '\x08'
+#define GLYPH_MOON_CH  '\x0e'  // to \x15
 
 // Set on a character to light its column's decimal point too -- see foldDots().
 #define CHAR_DP 0x80

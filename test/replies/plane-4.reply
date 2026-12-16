@@ -1,0 +1,17 @@
+GET https://vrs-standing-data.adsb.lol/routes/SW/SWA100.json
+200
+{
+ "callsign": "SWA100",
+ "_airports": [
+  {
+   "iata": "BWI",
+   "icao": "KBWI",
+   "location": "Baltimore"
+  },
+  {
+   "iata": "BOS",
+   "icao": "KBOS",
+   "location": "Boston"
+  }
+ ]
+}

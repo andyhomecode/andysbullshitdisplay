@@ -1,4 +1,4 @@
-GET https://api.adsb.lol/v2/point/40.6875/-73.9845/6
+GET https://opendata.adsb.fi/api/v3/lat/40.6875/lon/-73.9845/dist/6
 200
 {
  "ac": [

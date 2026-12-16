@@ -1,0 +1,14 @@
+GET https://opendata.adsb.fi/api/v3/lat/40.6875/lon/-73.9845/dist/6
+200
+{
+ "ac": [
+  {
+   "flight": "DAL200  ",
+   "category": "A3",
+   "t": "B738",
+   "lat": 40.7,
+   "lon": -73.92,
+   "alt_baro": 4200
+  }
+ ]
+}

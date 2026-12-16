@@ -88,8 +88,8 @@ ntfy topic, no email addresses. Everything has to build without that file.
 
 ## Things that will bite you
 
-- adsb.lol refuses a generic User-Agent, and allows about 500 requests a day per address. Past that it's `429`.
-  Your PC shares that address with the display.
+- adsb.fi (planes, squawks) allows one request a second: go through `fetchAdsb()`. Your PC shares that limit
+  with the display. Plane routes are static files from adsb.lol; its API is slower, and more often wrong.
 - NPR and ESPN turn away clients they don't recognize. `tools/preview` sends the firmware's User-Agent, which names
   this repo; `PREVIEW_UA` replaces it.
 - A feed that's empty on purpose (no hurricane, no delays) prints `NO hurricane`. That's not an error; `! HTTP 500` is.

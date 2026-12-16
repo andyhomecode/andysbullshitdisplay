@@ -20,18 +20,40 @@ static double moonPhaseDays(long nowEpoch) {
   return phase;
 }
 
+// Which eighth of the cycle: 0 = new, 2 = first quarter, 4 = full.
+static int moonEighth(double phase) { return (int)round(phase / MOON_SYNODIC_DAYS * 8.0) % 8; }
+
 static const char *moonPhaseName(double phase) {
   static const char *names[] = {
     "New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous",
     "Full Moon", "Waning Gibbous", "Last Quarter", "Waning Crescent",
   };
-  int idx = ((int)round(phase / MOON_SYNODIC_DAYS * 8.0)) % 8;
-  return names[idx];
+  return names[moonEighth(phase)];
+}
+
+// MOON with one on either side. They start out new and grow into tonight's.
+static void showMoonTitle(int eighth) {
+  auto title = [](int e) {
+    if (HOME_LAT < 0) e = (8 - e) & 7;  // it's the other way up down there
+    char moon = GLYPH_MOON_CH + e;
+    return String(moon) + " MOON " + moon;
+  };
+  fadeBrightnessBoth(BRIGHT_MIN, 8);
+  writeRawFrame(title(0));
+  fadeBrightnessBoth(BRIGHT_FULL, 30);
+  for (int e = 0; e <= eighth; e++) {
+    writeRawFrame(title(e));
+    delay(350);
+  }
+  delay(1500);
+  fadeBrightnessBoth(BRIGHT_MIN, 30);
+  g_frame = "        ";
+  writeRawFrame(g_frame);
 }
 
 static bool showMoonPhase(long nowEpoch) {
   double phase = moonPhaseDays(nowEpoch);
-  fadeInOut(center8("Moon"));
+  showMoonTitle(moonEighth(phase));
   showFadeFrame(moonPhaseName(phase), 2200);
 
   // Whichever of new/full moon is closer, counting forward from today --

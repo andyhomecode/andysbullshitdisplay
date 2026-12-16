@@ -16,25 +16,21 @@ refetch times live at the top of each file in `src/feeds/`.
   (with fractional seconds — `isoToEpoch()` handles that). Needs a free key
   (<https://register.developer.obanyc.com/>). One stop's response is a few KB,
   parsed whole (no filter). Empty overnight when nothing's tracked.
-- **Plane positions**: [`api.adsb.lol/v2/point/{lat}/{lon}/{radius_nm}`](https://api.adsb.lol/docs)
-  — free, no key, but **requires a non-generic `User-Agent` with contact info**
-  (else `403`). Returns an `ac[]` array; we keep `category == "A3"` in the
-  altitude band and inside the Brooklyn box, then take the highest `lat`.
-- **Plane routes**: [`POST api.adsb.lol/api/0/routeset`](https://api.adsb.lol/docs)
-  — the same lookup the adsb.lol web GUI uses; it's listed in that Swagger doc
-  under `/api/0/routeset` (the docs page itself is a JS-rendered Swagger UI, so
-  a plain `curl` of it looks empty — the actual spec is at
-  [`/api/openapi.json`](https://api.adsb.lol/api/openapi.json)). Body
-  `{"planes":[{"callsign","lat","lng"}]}`; returns
-  `_airports[]` + a `plausible` flag, and is position-aware so it resolves the
-  right leg of a multi-stop route. **Only answers if the request carries a
-  `Referer` from an `adsb.lol` origin** — otherwise an empty `201` (which is why
-  this was mistaken for decommissioned). This same lookup does double duty:
-  the origin is the `_airports` entry just before the LGA one, and if a
-  plausible route doesn't contain LGA at all, the plane is confirmed bound for
-  somewhere else (e.g. JFK) and hidden rather than shown with no origin. (adsbdb.com
-  was used here before but its callsign→route table is often stale — it had
-  RPA5753 as JFK→CLE when it was really PIT→LGA.)
+- **Plane positions**: [`opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{nm}`](https://github.com/adsbfi/opendata)
+  — free, no key, personal use only, **one request a second** (`fetchAdsb()` waits its turn), and they ask
+  for a credit with a link. Errors count towards a temporary block. Returns an `ac[]` array; we keep
+  `category == "A3"` in the altitude band and inside the Brooklyn box, then take the highest `lat`.
+  The `v2` version of this is deprecated, and calls the array `aircraft`. This was adsb.lol until they
+  cut free use to [500 requests a day](https://www.adsb.lol/docs/open-data/api) (7,200 if you feed them);
+  airplanes.live now wants a key.
+- **Plane routes**: `vrs-standing-data.adsb.lol/routes/{first two letters}/{callsign}.json`
+  ([the data](https://github.com/vradarserver/standing-data)) — static files behind Cloudflare, refreshed daily.
+  No key, no quota that we know of, about 0.1 s. `404` for a callsign it doesn't know. The origin is the
+  `_airports` entry just before the LGA one. If the route has JFK or EWR in it and not LGA, the plane is hidden;
+  with none of the three, the route is wrong, and the plane is shown without an origin.
+  This was adsb.lol's `POST /api/0/routeset` until 10.4. On 2026-12-16 it disagreed with
+  the files on 9 planes of 15, and missed 6 LGA arrivals they had. Of the four servers behind its name, one
+  didn't answer and one took ten seconds; the board remembers one address per name, so asking again doesn't help. adsbdb.com is often stale.
 - **Weather alerts**: [`api.weather.gov/alerts/active?point={lat},{lon}`](https://www.weather.gov/documentation/services-web-api)
   — free, no key. Returns a GeoJSON `FeatureCollection`; we read
   `features[0].properties.event` (via an ArduinoJson filter, since full alert
@@ -171,7 +167,7 @@ refetch times live at the top of each file in `src/feeds/`.
   `fetchQuote()` reads `meta.regularMarketPrice` and `meta.chartPreviousClose`
   and computes the change itself. Outside market hours it's the last close.
   Same endpoint for `JPY%3DX` and `BTC-USD`.
-- **Emergency squawks**: [`api.adsb.lol/v2/sqk/{code}`](https://api.adsb.lol/docs)
+- **Emergency squawks**: [`opendata.adsb.fi/api/v2/sqk/{code}`](https://github.com/adsbfi/opendata)
   — every aircraft worldwide on that squawk; usually an empty ~100-byte answer.
 - **Airport status**: [`nasstatus.faa.gov/api/airport-status-information`](https://nasstatus.faa.gov/)
   — FAA, free, no key, ~2 KB of XML for the whole country.

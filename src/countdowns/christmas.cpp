@@ -177,7 +177,7 @@ static void showLateParty(long now) {
 static const Phase PHASES[] = {
   // until                    1 in  takeover
   {{EVERY_YEAR, 12,  1,  0,  0}, 1, false, nullptr},
-  {{EVERY_YEAR, 12, 24,  0,  0}, 5, false, showDaysLeft},
+  {{EVERY_YEAR, 12, 24,  0,  0}, 2, false, showDaysLeft},
   {{EVERY_YEAR, 12, 24, 20,  0}, 1, false, showEveDay},
   {{EVERY_YEAR, 12, 24, 23, 60 - LAST_MINUTES}, 1, true, showEveNight},
   {{EVERY_YEAR, 12, 25,  0,  0}, 1, true,  showMidnight},

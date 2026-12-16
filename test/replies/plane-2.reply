@@ -1,20 +1,17 @@
-POST https://api.adsb.lol/api/0/routeset {"planes":[{"callsign":"AAL1389","lat":40.7000,"lng":-73.9200}]}
+GET https://vrs-standing-data.adsb.lol/routes/AA/AAL1389.json
 200
-[
- {
-  "callsign": "AAL1389",
-  "plausible": true,
-  "_airports": [
-   {
-    "iata": "MIA",
-    "icao": "KMIA",
-    "location": "Miami"
-   },
-   {
-    "iata": "LGA",
-    "icao": "KLGA",
-    "location": "New York"
-   }
-  ]
- }
-]
+{
+ "callsign": "AAL1389",
+ "_airports": [
+  {
+   "iata": "MIA",
+   "icao": "KMIA",
+   "location": "Miami"
+  },
+  {
+   "iata": "LGA",
+   "icao": "KLGA",
+   "location": "New York"
+  }
+ ]
+}

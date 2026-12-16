@@ -1,0 +1,17 @@
+GET https://vrs-standing-data.adsb.lol/routes/DA/DAL200.json
+200
+{
+ "callsign": "DAL200",
+ "_airports": [
+  {
+   "iata": "ATL",
+   "icao": "KATL",
+   "location": "Atlanta"
+  },
+  {
+   "iata": "JFK",
+   "icao": "KJFK",
+   "location": "New York"
+  }
+ ]
+}

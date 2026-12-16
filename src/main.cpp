@@ -65,7 +65,10 @@ static void startClock() {
 static void runDemos() {
   if (DEMO_TRANSITIONS) demoTransitions();
   if (DEMO_COUNTDOWNS)  demoCountdowns();
-  demoFeeds();
+  do {
+    waitForWiFi();
+    demoFeeds();
+  } while (DEMO_LOOP);
 }
 
 void setup() {

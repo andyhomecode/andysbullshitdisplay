@@ -1,4 +1,4 @@
-GET https://api.adsb.lol/v2/sqk/7700
+GET https://opendata.adsb.fi/api/v2/sqk/7700
 200
 {
  "ac": [

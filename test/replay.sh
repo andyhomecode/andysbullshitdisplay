@@ -19,6 +19,8 @@ frames() {
   "$PREVIEW" --replay test/replies --sonos 192.0.2.10 \
     "ntfy urgent" "nws alert" "oem alert" quake squawk aurora ntfy plane sonos \
     trains buses air uv well iss hurricane launch sports news tide
+  echo "--- planes: to LGA, on a nonsense route (no origin), to JFK (hidden)"
+  "$PREVIEW" --replay test/replies plane plane plane
   echo "--- sonos: only the dining room playing, then both"
   "$PREVIEW" --replay test/replies --sonos 192.0.2.20 sonos
   "$PREVIEW" --replay test/replies --sonos 192.0.2.30 sonos

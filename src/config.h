@@ -13,7 +13,7 @@
 //
 // Keys go in include/secrets.h, never here -- this file is on GitHub.
 
-#define VERSION "10.3"
+#define VERSION "10.4"
 
 // What it calls itself, to the sites it asks for data (some refuse to answer
 // strangers) and on the setup page. If you fork this, point them at your copy.
@@ -109,7 +109,14 @@ const char *const CITIBIKE_STATION_IDS[] = {
 #define UV_SHOW_MIN     6.0f          // "high" and up
 
 // --- Planes -----------------------------------------------------------------------
-// We fetch a disc (adsb.lol has no free bbox endpoint), then keep only aircraft
+// Who to ask. adsb.fi is free, with no key, for personal use. These services
+// tend to copy each other's API, so moving to another is usually just this:
+// adsb.lol, say, is "https://api.adsb.lol/v2/point/" ADSB_LAT "/" ADSB_LON "/"
+// ADSB_RADIUS_NM -- but only 500 requests a day, and we'd like thousands.
+#define ADSB_NEAR_URL   "https://opendata.adsb.fi/api/v3/lat/" ADSB_LAT "/lon/" ADSB_LON "/dist/" ADSB_RADIUS_NM
+#define ADSB_SQUAWK_URL "https://opendata.adsb.fi/api/v2/sqk/"  // + the code
+
+// We fetch a disc (there's no bbox endpoint), then keep only aircraft
 // inside a lat/lon box over Brooklyn -- the disc alone reaches the Hudson
 // corridor west of Manhattan, so LGA arrivals coming up the river were sneaking
 // in. Box: roughly Greenpoint down to Green-Wood, East River across to East NY.
@@ -189,6 +196,7 @@ const char *const SONOS_ROOMS[] = { "Living Room", "Dining Room" };
 // Things to play once at boot, when Wi-Fi's up and the clock is set, to check
 // them on the real display. Leave them off in anything you commit.
 #define DEMO_FEEDS ""           // feeds by name: "voyager,dsn,311", or "all"
+#define DEMO_LOOP 0             // keep playing those, over and over, until it's flashed again
 #define DEMO_TRANSITIONS 0      // every transition and highlight, by name
 #define DEMO_COUNTDOWNS 0       // every phase of every countdown that's on, parties and all
 #define DEMO_NIGHT_DIM 0        // treat every hour as night

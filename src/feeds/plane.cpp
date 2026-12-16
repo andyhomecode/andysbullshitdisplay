@@ -1,4 +1,5 @@
 #include "feeds/feed.h"
+#include "feeds/adsb.h"
 #include "feeds/aircraft_names.h"
 
 //   __ _  __| |___    | |__
@@ -10,44 +11,37 @@
 // low over Brooklyn on final into LGA, show the northern-most one (the one
 // closest to touchdown): flight, airline, origin, aircraft type.
 
-// adsb.lol's free API; it needs a real User-Agent (see net/http.h).
-#define ADSB_URL_BASE   "https://api.adsb.lol/v2/point/"
 #define ADSB_REFETCH_MS 20000         // planes move fast; poll sooner than the trains
 
-// adsb.lol's route lookup -- the same one the web GUI uses. POST a callsign +
-// the plane's current lat/lng; it returns the airports and a `plausible` flag,
-// and (being position-aware) resolves the right leg of multi-stop routes. It
-// answers an empty 201 unless the request carries a Referer from an adsb.lol
-// origin -- a soft anti-abuse gate, hence ROUTE_REFERER below. (adsbdb.com was
-// tried here first but its callsign->route table is often stale/wrong -- e.g.
-// it had RPA5753 as JFK->CLE when it was really PIT->LGA.)
-#define ROUTE_URL      "https://api.adsb.lol/api/0/routeset"
-#define ROUTE_REFERER  "https://adsb.lol/"
+// Where it's coming from: adsb.lol puts every route it knows in a little file of
+// its own, refreshed daily -- ROUTES_URL "AA/AAL1389.json". Use those, not their
+// routeset API. On 2026-12-16 half of that API's servers were dead or took ten
+// seconds, and it had a plane from Raleigh to LGA going from Richmond to Detroit.
+// (adsbdb.com was here first, and was often stale too: it had RPA5753 as
+// JFK->CLE when it was really PIT->LGA.)
+#define ROUTES_URL "https://vrs-standing-data.adsb.lol/routes/"
 
 struct Plane {
   bool   valid = false;
   String callsign;              // trimmed, dot stripped: "AAL1389"
   String typeCode;              // ICAO type code: "A321"
   long   altFt = 0;
-  float  lat = 0, lon = 0;      // last position -- fed to the route lookup
   String airline;               // resolved friendly name, or "" until looked up
   String origin;                // "MIA MIAMI", or "" if unknown / already at LGA
   bool   routeChecked = false;  // already resolved the route for this callsign?
-  bool   confirmedNotLGA = false;  // routeset resolved a plausible route without
-                                    // LGA in it (e.g. actually bound for JFK) --
-                                    // this plane gets hidden, not just blank-origin
+  bool   goingElsewhere = false;  // the route has JFK or Newark in it, and not
+                                   // LGA: hide this plane, don't just leave the origin off
 };
 
 static Plane g_plane;
 
-// GET adsb.lol and keep the northern-most A3 in the altitude band. Fills
+// GET what's overhead and keep the northern-most A3 in the altitude band. Fills
 // callsign / typeCode / altFt only -- the route lookup is separate. Returns
 // false (and shows nothing) on any HTTP or JSON trouble: a missing plane must
 // never take the subway clock down with it.
 static bool fetchNorthernmostPlane(Plane &out) {
   JsonDocument doc;
-  String url = String(ADSB_URL_BASE) + ADSB_LAT + "/" + ADSB_LON + "/" + ADSB_RADIUS_NM;
-  if (!fetchJson({"ADS-B", url, 4000}, doc)) return false;
+  if (!fetchAdsb("ADS-B", ADSB_NEAR_URL, doc)) return false;
 
   JsonArray ac = doc["ac"];
   if (ac.isNull()) return false;
@@ -86,30 +80,27 @@ static bool fetchNorthernmostPlane(Plane &out) {
   out.callsign = cs;
   out.typeCode = String(best["t"] | "");
   out.altFt    = alt;
-  out.lat      = best["lat"] | 0.0f;
-  out.lon      = best["lon"] | 0.0f;
   return true;
 }
 
-static bool airportIsLGA(JsonObjectConst ap) {
-  return String(ap["iata"] | "") == "LGA" ||
-         String(ap["icao"] | "") == "KLGA";
+static bool airportIs(JsonObjectConst ap, const char *iata) {
+  return String(ap["iata"] | "") == iata || String(ap["icao"] | "") == String("K") + iata;
 }
 
 // Resolve airline + origin for p, and confirm it's actually LGA-bound. Airline
-// name comes from the local table (short, offline). Origin + destination come
-// from adsb.lol's routeset: POST the callsign plus the plane's current
-// position, get back `_airports` and `plausible`. The bounding box + altitude
-// band this plane was already picked from (see fetchNorthernmostPlane()) also
-// catches JFK finals over the same stretch of Brooklyn -- LGA and JFK can even
-// share the same approach heading depending on the day's runway configuration,
-// so geometry alone can't tell them apart. This is the disambiguator: if the
-// route resolves and plausibly does NOT include LGA, p.confirmedNotLGA is set
-// and the caller hides the plane instead of showing a wrong-airport arrival.
-// A route that fails to resolve (network hiccup, unplausible, unknown
-// callsign) is NOT treated as "not LGA" -- same fails-open reasoning as
-// capIsHighUrgency(): inconclusive data must not hide a real LGA arrival. On
-// a transport error, routeChecked is left false so the next pass retries.
+// name comes from the local table (short, offline). The airports come from the
+// callsign's route file. The bounding box + altitude band this plane was already
+// picked from (see fetchNorthernmostPlane()) also catches JFK finals over the
+// same stretch of Brooklyn -- LGA and JFK can even share the same approach
+// heading depending on the day's runway configuration, so geometry alone can't
+// tell them apart. This is the disambiguator: if the route has JFK or Newark in
+// it, and not LGA, p.goingElsewhere is set and the caller hides the plane
+// instead of showing a wrong-airport arrival.
+// A route with no New York airport at all is just wrong, so that plane's shown,
+// with no origin. Same if there's no file for it or the network's out, by the
+// same fails-open reasoning as capIsHighUrgency(): inconclusive data must not
+// hide a real LGA arrival. Then routeChecked stays false, and the next pass
+// tries again.
 static void lookupRoute(Plane &p) {
   if (p.callsign.length() >= 3) {
     const char *name = airlineName(p.callsign.substring(0, 3));
@@ -117,34 +108,24 @@ static void lookupRoute(Plane &p) {
   }
   if (p.airline.isEmpty()) p.airline = "Unknown";
 
-  char body[96];
-  snprintf(body, sizeof(body),
-           "{\"planes\":[{\"callsign\":\"%s\",\"lat\":%.4f,\"lng\":%.4f}]}",
-           p.callsign.c_str(), p.lat, p.lon);
-
-  HttpRequest req("ROUTE", ROUTE_URL, 4000);
-  req.contentType = "application/json";
-  req.header      = "Referer";      // routeset 201s empty without this
-  req.headerValue = ROUTE_REFERER;
-  req.body        = body;
-  String reply;
-  if (!fetchText(req, reply)) return;  // try again next pass
+  JsonDocument doc;
+  String url = String(ROUTES_URL) + p.callsign.substring(0, 2) + "/" + p.callsign + ".json";
+  if (!fetchJson(HttpRequest("ROUTE", url, 4000), doc)) return;
 
   p.routeChecked = true;
-  JsonDocument doc;
-  if (deserializeJson(doc, reply) || !(doc[0]["plausible"] | false)) return;
-  JsonArrayConst aps = doc[0]["_airports"];
-  bool lgaFound = false;
-  for (int i = aps.size() - 1; i >= 0; i--) {
-    if (airportIsLGA(aps[i])) { lgaFound = true; break; }
+  JsonArrayConst aps = doc["_airports"];
+  bool lga = false, neighbor = false;
+  for (JsonObjectConst ap : aps) {
+    if (airportIs(ap, "LGA")) lga = true;
+    if (airportIs(ap, "JFK") || airportIs(ap, "EWR")) neighbor = true;
   }
-  if (!lgaFound) {
-    p.confirmedNotLGA = true;  // plausible route, but not headed to LGA
+  if (!lga) {
+    p.goingElsewhere = neighbor;
     return;
   }
   // walk back from the end to the last LGA entry that has a predecessor
   for (int i = aps.size() - 1; i >= 1; i--) {
-    if (!airportIsLGA(aps[i])) continue;
+    if (!airportIs(aps[i], "LGA")) continue;
     JsonObjectConst from = aps[i - 1];
     String fi = String(from["iata"] | "");
     if (fi.isEmpty()) break;
@@ -160,27 +141,64 @@ static void fetchPlane() {
   if (fetchNorthernmostPlane(p)) {
     // still the same flight? keep what we already resolved for it --
     // checked by callsign, not g_plane.valid, so a callsign we already
-    // confirmedNotLGA last cycle (and so hid) doesn't get re-queried
+    // goingElsewhere last cycle (and so hid) doesn't get re-queried
     // against routeset every 20s for as long as it lingers in the box.
     if (g_plane.callsign == p.callsign && p.callsign.length()) {
       p.airline         = g_plane.airline;
       p.origin          = g_plane.origin;
       p.routeChecked    = g_plane.routeChecked;
-      p.confirmedNotLGA = g_plane.confirmedNotLGA;
+      p.goingElsewhere = g_plane.goingElsewhere;
     }
     g_plane = p;
     if (!g_plane.routeChecked) lookupRoute(g_plane);
-    if (g_plane.confirmedNotLGA) g_plane.valid = false;  // e.g. actually JFK-bound
+    if (g_plane.goingElsewhere) g_plane.valid = false;  // e.g. actually JFK-bound
   } else {
     g_plane.valid = false;  // nobody on final in the bounding area
   }
+}
+
+// A jet flies in from the right, beacon flashing, towing AIRPLANE like a banner
+// over the beach. Then the approach lights run along under it.
+static void showJet() {
+  const uint16_t HULL = ALPHANUM_SEG_G1 | ALPHANUM_SEG_G2 | ALPHANUM_SEG_D;
+  const uint16_t ROPE = ALPHANUM_SEG_G1 | ALPHANUM_SEG_G2;
+  const uint16_t JET[] = {
+    ALPHANUM_SEG_L | ALPHANUM_SEG_G2 | ALPHANUM_SEG_D,  // nose
+    HULL | ALPHANUM_SEG_M, HULL | ALPHANUM_SEG_L | ALPHANUM_SEG_N, HULL | ALPHANUM_SEG_M,
+    HULL | ALPHANUM_SEG_K | ALPHANUM_SEG_B,             // tail
+    ROPE, ROPE,
+  };
+  const int JET_LEN = sizeof(JET) / sizeof(JET[0]), BEACON = 2;
+  const String banner = "AIRPLANE";
+
+  uint16_t reel[8 + JET_LEN + 8], segs[8];  // what's up now, the jet, the banner
+  glyphsOf(g_frame, reel);
+  memcpy(reel + 8, JET, sizeof(JET));
+  glyphsOf(banner, reel + 8 + JET_LEN);
+
+  fadeBrightnessBoth(BRIGHT_FULL, 8);
+  for (int at = 1; at <= 8 + JET_LEN; at++) {
+    memcpy(segs, reel + at, sizeof(segs));
+    int beacon = 8 + BEACON - at;
+    if (beacon >= 0 && beacon < 8 && at % 3 == 0) segs[beacon] |= ALPHANUM_SEG_DP;
+    writeSegs(segs);
+    delay(130);
+  }
+  g_frame = banner;
+  delay(500);
+  for (int i = 0; i < 24; i++) {
+    writeRawFrame(banner, 7 - i % 8);
+    delay(45);
+  }
+  writeRawFrame(banner);
+  delay(400);
 }
 
 // One plane pass. Every field fades/slides in and out just like the train
 // and bus frames, instead of snapping straight to the new text.
 static bool showPlane(long) {
   const Plane &p = g_plane;
-  showFrame("*PLANE*", 400);
+  showJet();
 
   // "AAL1389" -> "AAL 1389"; leave registrations / odd callsigns alone
   String flight = p.callsign;

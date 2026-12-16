@@ -2,6 +2,15 @@
 
 The version number is `VERSION` in `src/config.h`.
 
+## 10.4 - Dec 16, 2026
+
+- Planes and emergency squawks come from adsb.fi. adsb.lol's 500 requests a day were gone by breakfast.
+- Plane routes come from adsb.lol's daily files instead of its API: faster, and right more often.
+- A plane whose route is nonsense shows without its origin, rather than not at all. Only JFK and Newark traffic is hidden.
+- The plane flies in, towing its name.
+- Christmas days-left shows every other cycle. `DEMO_LOOP` repeats `DEMO_FEEDS` forever.
+- The moon's on the moon: one each side of the title, growing from new into tonight's.
+
 ## 10.3 - Dec 16, 2026
 
 - Christmas, every year: days left from Dec 1, where Santa's got to on the 24th, the whole display from 8pm with a live count to midnight, and a party all Christmas Day.

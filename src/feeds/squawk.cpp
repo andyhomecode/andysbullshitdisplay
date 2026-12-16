@@ -1,14 +1,14 @@
 #include "feeds/feed.h"
+#include "feeds/adsb.h"
 #include "feeds/cap.h"
 
-// --- Emergency squawks (see SQK_URL_BASE below) ----------------------------
+// --- Emergency squawks (see ADSB_SQUAWK_URL in config.h) ----------------------------
 // Shown with the urgent alerts, every cycle while it lasts.
 
-// Emergency squawks anywhere near NYC: adsb.lol's per-squawk endpoint returns
+// Emergency squawks anywhere near NYC: the per-squawk endpoint returns
 // every aircraft worldwide currently squawking that code (usually none, so a
 // ~100-byte answer). Checked most-serious first; the first code with a plane
 // inside SQK_RADIUS_MI of home wins.
-#define SQK_URL_BASE    "https://api.adsb.lol/v2/sqk/"
 #define SQK_REFETCH_MS  120000        // 2 min
 
 struct SquawkCode {
@@ -35,7 +35,7 @@ static void fetchSquawks() {
     filter["ac"][0]["alt_baro"] = true;
 
     JsonDocument doc;
-    if (!fetchJson({"SQK", String(SQK_URL_BASE) + sq.code}, doc, &filter)) continue;
+    if (!fetchAdsb("SQK", String(ADSB_SQUAWK_URL) + sq.code, doc, &filter)) continue;
 
     float bestMi = SQK_RADIUS_MI;
     for (JsonObject a : doc["ac"].as<JsonArray>()) {

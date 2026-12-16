@@ -128,6 +128,7 @@ static void readFrame(String out[8]) {
     const char *custom[][2] = {
       {"\x01", "↓"}, {"\x02", "↑"}, {"\x03", "‾"}, {"\x04", "ō"}, {"\x05", "(o"}, {"\x06", "Y"},
       {"\x07", "o)"}, {"\x08", "▯"},
+      {"\x10", "▐"}, {"\x11", "▜"}, {"\x12", "█"}, {"\x13", "▛"}, {"\x14", "▌"},
     };
     Lookup saved[8];  // glyphFor() below adds to the list
     memcpy(saved, g_lookups, sizeof(saved));
@@ -309,6 +310,18 @@ int HTTPClient::send(const char *method, const String &body) {
     return code;
   }
 
+  // delay() is only pretend here, so anything the firmware does to stay under a
+  // rate limit has to be done again for real.
+  static std::map<String, time_t> lastAsked;
+  int slashes = url.indexOf("//");
+  String server = url.substring(0, url.indexOf('/', slashes + 2));
+  struct timespec real;
+  clock_gettime(CLOCK_REALTIME, &real);
+  if (lastAsked.count(server) && real.tv_sec - lastAsked[server] < 2) {
+    fflush(stdout);
+    usleep(1100 * 1000);
+  }
+
   // PREVIEW_UA replaces the firmware's User-Agent, which names its author.
   const char *ua = getenv("PREVIEW_UA");
   std::vector<String> args = {"curl", "-sg", "--http1.1", "--proto", "=http,https", "--max-time", "30",
@@ -318,6 +331,8 @@ int HTTPClient::send(const char *method, const String &body) {
   args.push_back("--");
   args.push_back(url);
   code = runCurl(args, reply.body);
+  clock_gettime(CLOCK_REALTIME, &real);
+  lastAsked[server] = real.tv_sec;
 
   if (code != HTTP_CODE_OK && code != HTTP_CODE_PARTIAL_CONTENT) {
     printf("  ! HTTP %d from %s\n", code, redact(url).c_str());

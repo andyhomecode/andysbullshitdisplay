@@ -47,9 +47,9 @@ Where each of these comes from: [docs/data-sources.md](docs/data-sources.md).
 
 ![LGA approach over Brooklyn: the bounding disc, the approach path, and the plane inside it](LGA-approach.png)
 
-Polls adsb.lol for aircraft in a disc over Brooklyn, keeps only airliner-sized
+Polls adsb.fi for aircraft in a disc over Brooklyn, keeps only airliner-sized
 traffic in the LGA approach altitude band, and shows the northern-most one
-(closest to touchdown). A `routeset` lookup confirms it's actually LGA-bound
+(closest to touchdown). A route lookup confirms it's actually LGA-bound
 (not JFK, which shares the same airspace/altitude) before showing it — an
 inconclusive lookup still shows the plane rather than hiding it. See
 [docs/data-sources.md](docs/data-sources.md) for the endpoint details.
@@ -204,8 +204,7 @@ and curl.
 - **Board not detected**: try a different USB port/cable or press the reset button.
 - **All trains show `NOW` or the wrong minutes**: NTP didn't sync. The code falls back to the feed's own clock, which
   can be a little stale.
-- **A feed never shows**: run it in `tools/preview --log` and see what it says. adsb.lol allows about 500 requests a day
-  per address, so the planes sometimes go quiet.
+- **A feed never shows**: run it in `tools/preview --log` and see what it says.
 
 ## The code
 
@@ -236,7 +235,7 @@ feed.
 
 - Train arrivals via [wheresthefuckingtrain.com](https://wheresthefuckingtrain.com/) proxying the MTA GTFS-realtime feed.
 - Bus arrivals via [MTA BusTime](https://bustime.mta.info/) (SIRI).
-- Plane positions and routes via [adsb.lol](https://adsb.lol/); airline names from a small built-in table.
+- Plane positions and emergency squawks via [adsb.fi](https://adsb.fi/), routes via [adsb.lol](https://adsb.lol/); airline names from a small built-in table.
 - Weather alerts, current conditions, and forecasts via [api.weather.gov](https://www.weather.gov/documentation/services-web-api) (NWS).
 - NYC emergency alerts via [Notify NYC](https://a858-nycnotify.nyc.gov/) (NYC Office of Emergency Management).
 - Earthquakes via the [USGS FDSN event API](https://earthquake.usgs.gov/fdsnws/event/1/).
