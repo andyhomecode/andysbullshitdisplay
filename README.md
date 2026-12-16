@@ -26,11 +26,11 @@ Waaaay too much info to be useful on a 8-character display, but why not.
 - **GTA VI countdown**: one cycle in 10, right after the retirement countdown,
   `NATE`, `GTA VI`, `DAYS 23`, `+ 14 HRS`, `GTA VI` with glitches, shakes and arrows. Every cycle the day
   before (`TOMORROW`) and on Nov 19 (`IT IS FINALLY HERE`); nothing after.
-- **Display cycle**: every cycle shows the retirement countdown, then any urgent alert (NWS, NYC OEM, Tokyo
-  quake, emergency squawk, aurora), then the plane if there is one, then
+- **Display cycle**: every cycle shows the retirement countdown, then any urgent alert (ntfy, NWS, NYC OEM, Tokyo
+  quake, emergency squawk, aurora), then the latest ntfy message, then the plane if there is one, then
   what the Sonos is playing, then `RANDOM_FEEDS_PER_CYCLE` (3) other feeds picked at random from those with
   something to show, weighted by the `weight` column of the `FEEDS` table in
-  `main.cpp`. Only those feeds (plus alerts, the plane and the Sonos) are
+  `main.cpp`. Only those feeds (plus alerts, ntfy, the plane and the Sonos) are
   fetched that cycle.
 - **Emergency squawk**: a plane within 150 mi squawking 7500 (hijack), 7700
   (emergency) or 7600 (radio failure) — a blinking `SQK 7700`, then the
@@ -141,6 +141,10 @@ Waaaay too much info to be useful on a 8-character display, but why not.
   [Nager.Date](https://date.nager.at/).
 - **News**: `NEWS` pulses in and out, then one of NPR's top 10 headlines, picked at
   random, scrolls across. Refreshed every 15 min.
+- **ntfy messages**: `MESSAGE`, then the latest message posted to your
+  [ntfy.sh](https://ntfy.sh) topic (`curl -d "Hello" ntfy.sh/<topic>`), every cycle for 12h
+  or until a newer one. With `-H "Priority: urgent"` it's a blinking `URGENT` alert for an
+  hour instead. Needs `NTFY_TOPIC` (see [Secrets](#secrets)).
 - **Sonos**: `PLAYING`, then artist and song (or NPR show and episode), every
   cycle while the Living Room / Dining Room group is playing. Read off the
   speakers over the LAN.
@@ -282,10 +286,11 @@ cp include/secrets.h.example include/secrets.h
 | Key | Used for | Get one |
 | --- | --- | --- |
 | `BUSTIME_API_KEY` | MTA BusTime (the bus blocks) | <https://register.developer.obanyc.com/> |
+| `NTFY_TOPIC` | ntfy messages | Make one up; anyone who knows it can post, so make it hard to guess |
 
 `main.cpp` pulls the file in with `#if __has_include("secrets.h")` and defines
-empty fallbacks, so a build with no `secrets.h` still works — the bus block just
-stays dark.
+empty fallbacks, so a build with no `secrets.h` still works — the buses and ntfy
+messages just stay dark.
 
 ### Dependencies
 
@@ -331,8 +336,8 @@ More pictures coming
 
 1. Set the mode switch to **RUN** position (HIGH).
 2. The device connects to WiFi, syncs the clock over NTP, and starts fetching arrival data.
-3. Each cycle: any urgent alert (NWS, NYC OEM, Tokyo quake, squawk, aurora),
-   then the `*PLANE*` block if an airliner is on final into LGA, then what's
+3. Each cycle: any urgent alert (ntfy, NWS, NYC OEM, Tokyo quake, squawk, aurora),
+   then the latest ntfy message, then the `*PLANE*` block if an airliner is on final into LGA, then what's
    playing on the Sonos, then three
    weighted-random feeds (trains, buses, weather, sports, ...) out of those
    with data.
@@ -674,6 +679,9 @@ This project is open-source. See the original repository for licensing details.
 Feel free to submit issues or pull requests for improvements!
 
 ## Version
+ - version 9.0
+ - Dec 16, 2026
+ - ntfy messages: the latest one posted to your topic shows every cycle for 12h; urgent ones blink as an alert for 1h.
  - version 8.9
  - Dec 16, 2026
  - Wave transition: a solid sine hump rolls across, either way, and leaves the new text behind it.

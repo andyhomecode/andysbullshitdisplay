@@ -57,6 +57,9 @@
 #ifndef BUSTIME_API_KEY
   #define BUSTIME_API_KEY ""
 #endif
+#ifndef NTFY_TOPIC
+  #define NTFY_TOPIC ""
+#endif
 
 //  ____             __ _
 // / ___|___  _ __  / _(_) __ _
@@ -4854,6 +4857,104 @@ bool showSports(long nowEpoch) {
 }
 
 
+//        _    __
+//  _ __ | |_ / _|_   _
+// | '_ \| __| |_| | | |
+// | | | | |_|  _| |_| |
+// |_| |_|\__|_|  \__, |
+//                |___/
+//
+// The latest message posted to our ntfy.sh topic:
+//   curl -d "Dinner's ready" ntfy.sh/<topic>
+// since=latest returns just that one as a line of JSON, or an empty 200 once
+// it has expired (ntfy keeps them 12h). Anyone who knows the topic can post,
+// so the length is capped to keep one message from hogging the display.
+//
+// Priority 5 (-H "Priority: urgent") shows as a blinking alert for an hour
+// instead. Those get their own query, so a newer ordinary message can't hide
+// one.
+#define NTFY_URL_BASE   "https://ntfy.sh/"
+#define NTFY_REFETCH_MS 15000          // shorter than a cycle, so fresh every cycle
+#define NTFY_SHOW_S     (12L * 3600)   // stop showing a message this long after it's sent
+#define NTFY_URGENT_S   3600L          // ...and an urgent one
+#define NTFY_URGENT     5              // ntfy's top priority, "urgent" or "max"
+#define NTFY_MAX_CHARS  160
+
+struct NtfyMessage {
+  String title;     // optional
+  String text;      // "" when there's nothing to show
+  long   sent = 0;  // UTC epoch
+  int    priority = 3;
+
+  bool showing(long now, long maxAge) const { return text.length() && now - sent <= maxAge; }
+};
+NtfyMessage g_ntfy;        // the latest, whatever its priority
+NtfyMessage g_ntfyUrgent;  // the latest urgent one
+
+// Printable ASCII on one line, cut to NTFY_MAX_CHARS.
+String ntfyClean(const char *raw) {
+  String s = asciiFold(raw);
+  for (unsigned int i = 0; i < s.length(); i++)
+    if ((uint8_t)s[i] < ' ') s.setCharAt(i, ' ');
+  if (s.length() > NTFY_MAX_CHARS) s = s.substring(0, NTFY_MAX_CHARS - 3) + "...";
+  return s;
+}
+
+// The newest message matching `query` into `out`, blank if there isn't one. A
+// failed fetch leaves `out` alone.
+void fetchNtfyQuery(const String &query, NtfyMessage &out) {
+  progBegin();
+  String body;
+  if (!httpGet("NTFY", NTFY_URL_BASE NTFY_TOPIC "/json?poll=1&" + query, body)) {
+    progEnd('X');
+    return;
+  }
+  NtfyMessage m;
+  body.trim();
+  if (body.length()) {
+    JsonDocument doc;  // one message per line, oldest first
+    DeserializationError err = deserializeJson(doc, body.substring(body.lastIndexOf('\n') + 1));
+    if (err) {
+      Serial.printf("NTFY JSON: %s\n", err.c_str());
+      progEnd('X');
+      return;
+    }
+    if (doc["event"] == "message") {
+      m.title    = ntfyClean(doc["title"] | "");
+      m.text     = ntfyClean(doc["message"] | "");
+      m.sent     = doc["time"] | 0L;
+      m.priority = doc["priority"] | 3;  // left out when it's the default
+    }
+  }
+  out = m;
+  Serial.printf("NTFY: [%d] %s / %s\n", m.priority, m.title.c_str(), m.text.c_str());
+  progEnd(m.text.length() ? '*' : '0');
+}
+
+void fetchNtfy() {
+  if (NTFY_TOPIC[0] == '\0') return;
+  fetchNtfyQuery("since=latest", g_ntfy);
+  fetchNtfyQuery("since=" + String(NTFY_URGENT_S) + "s&priority=" + String(NTFY_URGENT), g_ntfyUrgent);
+}
+
+// A blinking URGENT, then the title and text in one line.
+void showNtfyUrgent(long nowEpoch) {
+  const NtfyMessage &m = g_ntfyUrgent;
+  if (!m.showing(nowEpoch, NTFY_URGENT_S)) return;
+  showAlert(center8("URGENT").c_str(), m.title.length() ? m.title + " - " + m.text : m.text);
+}
+
+// MESSAGE, then the title if it has one, then the text.
+bool showNtfy(long nowEpoch) {
+  const NtfyMessage &m = g_ntfy;
+  if (m.priority >= NTFY_URGENT || !m.showing(nowEpoch, NTFY_SHOW_S)) return false;
+  showHeader(center8("MESSAGE"));
+  if (m.title.length()) showFadeFrame(m.title, 1500);
+  showFadeFrame(m.text, 2500);
+  return true;
+}
+
+
 //  ____
 // / ___|  ___  _ __   ___  ___
 // \___ \ / _ \| '_ \ / _ \/ __|
@@ -5605,7 +5706,7 @@ void setup() {
   // title screen
   showText("github.com/andyhomecode/ads-b-esp32");
   showText("Andy's Bullshit Display");
-  showText(" V 8.9");
+  showText(" V 9.0");
 #if DEMO_TRANSITIONS
   demoTransitions();
 #endif
@@ -5800,14 +5901,15 @@ void loop() {
 
       // The plan, each pass:
       // - pick this cycle's random feeds (see pickFeeds())
-      // - fetch only what's about to be shown -- alerts, the plane, the Sonos and those
-      //   picks -- each still gated by its own refetch interval
+      // - fetch only what's about to be shown -- alerts, the ntfy message, the plane,
+      //   the Sonos and those picks -- each still gated by its own refetch interval
       // - draw everything from the caches
 
       progReset();  // start a fresh loading clock for whatever fetches fire below
 
-      // Alerts, the plane and the Sonos show every cycle, so they always fetch
-      // (each on its own clock); the random feeds fetch only when picked below.
+      // Alerts, the ntfy message, the plane and the Sonos show every cycle, so
+      // they always fetch (each on its own clock); the random feeds fetch only
+      // when picked below.
       // --- NWS: refresh the weather alert on its own (slow) clock ---------
       static RefetchTimer wxTimer;
       if (wxTimer.due(WX_REFETCH_MS)) fetchWeatherAlert();
@@ -5827,6 +5929,10 @@ void loop() {
       // --- SWPC: geomagnetic storm strong enough for an aurora here -------
       static RefetchTimer kpTimer;
       if (kpTimer.due(KP_REFETCH_MS)) fetchKp();
+
+      // --- ntfy: the latest message, and the latest urgent one -------------
+      static RefetchTimer ntfyTimer;
+      if (ntfyTimer.due(NTFY_REFETCH_MS)) fetchNtfy();
 
       // --- Sonos: what's playing, over the LAN ----------------------------
       static RefetchTimer sonosTimer;
@@ -5873,8 +5979,9 @@ void loop() {
       showRetirement(nowEpoch);
       showGta(nowEpoch);
 
-      // ...then urgent alerts (NWS, NYC OEM, Tokyo quake, squawks, aurora) if
-      // present...
+      // ...then urgent alerts (ntfy, NWS, NYC OEM, Tokyo quake, squawks,
+      // aurora) if present...
+      showNtfyUrgent(nowEpoch);
 
       // weather alert, source tag then just the title. Header is centered
       // ("-=NWS=-") rather than left-justified like the other source tags.
@@ -5920,6 +6027,9 @@ void loop() {
         snprintf(line, sizeof(line), "Kp %.1f - northern lights possible, look north", g_kp);
         showAlert(center8("AURORA").c_str(), line);
       }
+
+      // ...then the latest ntfy message, if there is one...
+      showNtfy(nowEpoch);
 
       // ...then the plane on final, if there is one...
       if (g_plane.valid) showPlane(g_plane);
