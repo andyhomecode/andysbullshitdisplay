@@ -15,6 +15,11 @@
 
 #define VERSION "10.0"
 
+// What it calls itself, to the sites it asks for data (some refuse to answer
+// strangers) and on the setup page. If you fork this, point them at your copy.
+#define PROJECT_NAME "andysbullshitdisplay"
+#define PROJECT_URL  "https://github.com/andyhomecode/andysbullshitdisplay"
+
 // API keys live in include/secrets.h -- gitignored, compiled in, never on
 // GitHub (see include/secrets.h.example). Build still works without it; any
 // feature that needs a key just stays dark.

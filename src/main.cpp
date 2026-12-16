@@ -1,11 +1,22 @@
-//  _   _ ____ _____ _____        _   _   _
-// | | | |  _ \_   _|_   _|__ __ | \ | | | |
-// | | | | |_) || |   | |/ _ \ V /|  \| | | |
-// | |_| |  __/ | |   | | (_) V / | |\  | |_|
-//  \___/|_|    |_|   |_|\___/_/  |_| \_| (_)
+//     _              _       _
+//    / \   _ __   __| |_   _( )___
+//   / _ \ | '_ \ / _` | | | |// __|
+//  / ___ \| | | | (_| | |_| | \__ \ .
+// /_/   \_\_| |_|\__,_|\__, | |___/
+//                      |___/
+//  ____        _ _     _     _ _
+// | __ ) _   _| | |___| |__ (_) |_
+// |  _ \| | | | | / __| '_ \| | __|
+// | |_) | |_| | | \__ \ | | | | |_
+// |____/ \__,_|_|_|___/_| |_|_|\__|
+//  ____  _           _
+// |  _ \(_)___ _ __ | | __ _ _   _
+// | | | | / __| '_ \| |/ _` | | | |
+// | |_| | \__ \ |_) | | (_| | |_| |
+// |____/|_|___/ .__/|_|\__,_|\__, |
+//             |_|            |___/
 //
-// uptown-f-esp32  (+ plane spotter, reunited)
-// Andy Maxwell | github.com/andyhomecode/ads-b-esp32
+// Andy Maxwell | github.com/andyhomecode/andysbullshitdisplay
 // 2025 12 25, repurposed 2026 09 07, recombined 2026 09 09
 //
 // Trains, planes, weather, alerts and a pile of other feeds on one pair of
@@ -17,7 +28,7 @@
 //   net/         HTTP, and the Wi-Fi setup page
 //   util/        time, text and distance helpers
 //
-// Same hardware throughout: ESP32-S3 Wroom 1 Dev Board, two Adafruit 14-segment
+// Hardware: ESP32-S3 Wroom 1 Dev Board, two Adafruit 14-segment
 // LED backpacks (0x70 / 0x71), mode switch on GPIO 13.
 //
 // for the ESP32-S3 Wroom 1 Dev Board,
@@ -59,7 +70,6 @@ void setup() {
   displayBegin();
 
   // title screen
-  showText("github.com/andyhomecode/ads-b-esp32");
   showText("Andy's Bullshit Display");
   showText(" V " VERSION);
 
@@ -123,6 +133,7 @@ void loop() {
       // no feeds. NTP keeps the clock current on its own.
       if (showRetirementTakeover()) return;
 
+      // here's the meat
       runCycle();
     } else {
       Serial.println("Not connected to Wi-Fi.");
