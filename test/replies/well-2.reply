@@ -1,0 +1,28 @@
+GET https://api.waterdata.usgs.gov/statistics/v0/observationNormals?parameter_code=72019&computation_type=arithmetic_mean&computation_type=minimum&computation_type=maximum&monitoring_location_id=USGS-414429074052001&start_date=09-12&end_date=09-12
+200
+{
+ "features": [
+  {
+   "properties": {
+    "data": [
+     {
+      "values": [
+       {
+        "computation": "arithmetic_mean",
+        "value": "24.10"
+       },
+       {
+        "computation": "minimum",
+        "value": "21.05"
+       },
+       {
+        "computation": "maximum",
+        "value": "26.90"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

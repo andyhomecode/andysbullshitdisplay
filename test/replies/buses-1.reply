@@ -1,0 +1,34 @@
+GET https://bustime.mta.info/api/siri/stop-monitoring-v2.json?key=BUSTIME_API_KEY&MonitoringRef=401150
+200
+{
+ "Siri": {
+  "ServiceDelivery": {
+   "StopMonitoringDelivery": [
+    {
+     "MonitoredStopVisit": [
+      {
+       "MonitoredVehicleJourney": {
+        "PublishedLineName": [
+         "M14A-SBS"
+        ],
+        "MonitoredCall": {
+         "ExpectedArrivalTime": "2026-09-12T14:06:30.120-04:00"
+        }
+       }
+      },
+      {
+       "MonitoredVehicleJourney": {
+        "PublishedLineName": [
+         "M9"
+        ],
+        "MonitoredCall": {
+         "ExpectedArrivalTime": "2026-09-12T14:07:00.000-04:00"
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

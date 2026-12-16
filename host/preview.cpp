@@ -46,6 +46,7 @@ int main(int argc, char **argv) {
   clock_gettime(CLOCK_REALTIME, &now);
   long epoch = now.tv_sec;
   unsigned long seed = now.tv_sec;
+  bool atGiven = false;
 
   std::vector<String> names;
   for (int i = 1; i < argc; i++) {
@@ -70,6 +71,7 @@ int main(int argc, char **argv) {
       t.tm_mon -= 1;
       t.tm_isdst = -1;
       epoch = mktime(&t);
+      atGiven = true;
     } else if (a == "--seed") {
       seed = v.toInt();
     } else if (a == "--record") {
@@ -87,11 +89,15 @@ int main(int argc, char **argv) {
   }
   if (names.empty()) return usage(nullptr);
 
-  // A recording carries its own time and seed, so a replay matches it exactly.
+  // A recording carries its own time and seed, so a replay matches it exactly
+  // (unless it was given another time).
   std::string conditions = (g_hostNetDir + "/when").c_str();
   if (g_hostNet == NET_RECORD) std::ofstream(conditions) << epoch << " " << seed << "\n";
-  if (g_hostNet == NET_REPLAY && !(std::ifstream(conditions) >> epoch >> seed))
-    return usage(("No recording in " + g_hostNetDir).c_str());
+  if (g_hostNet == NET_REPLAY) {
+    long at;
+    if (!(std::ifstream(conditions) >> at >> seed)) return usage(("No recording in " + g_hostNetDir).c_str());
+    if (!atGiven) epoch = at;
+  }
 
   hostSetEpoch(epoch);
   initLookups();

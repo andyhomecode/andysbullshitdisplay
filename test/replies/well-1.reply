@@ -1,0 +1,12 @@
+GET https://api.waterdata.usgs.gov/ogcapi/v1/collections/latest-continuous/items?f=json&parameter_code=72019&properties=time,value&skipGeometry=true&monitoring_location_id=USGS-414429074052001
+200
+{
+ "features": [
+  {
+   "properties": {
+    "time": "2026-09-12T17:15:00+00:00",
+    "value": "27.31"
+   }
+  }
+ ]
+}

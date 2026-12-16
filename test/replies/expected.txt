@@ -1,0 +1,147 @@
+ntfy urgent
+    1.2s  | URGENT |  (blinking)
+    6.3s  |Door - Someone is here|
+nws alert
+    1.2s  |-=NWS=- |  (blinking)
+    4.1s  |Flood Watch|
+quake
+    1.3s  | QUAKE  |
+    4.5s  |M5.2 71 KM NE|
+squawk
+    1.2s  |SQK 7700|  (blinking)
+    9.9s  |EMERGENCY UAL 123 B738 45 MI NE 12000 FT|
+aurora
+    1.2s  | AURORA |  (blinking)
+   10.9s  |Kp 7.7 - northern lights possible, look north|
+ntfy
+    1.4s  |MESSAGE |
+    4.7s  |Dinner's ready|
+plane
+    0.5s  |*PLANE* |
+    3.1s  |AAL 1389|
+    2.1s  |American|
+    3.7s  |Airbus A321|
+    2.1s  |2200 FT |
+    4.3s  |FROM MIA MIAMI|
+    3.0s  |AAL 1389|
+sonos
+    1.4s  |PLAYING |
+    3.6s  |Made Up First|
+    5.4s  |Episode 2 of nothing|
+trains
+    6.7s  |        [ō‾‾‾E B'WAY‾‾‾ō]--[ō‾▯‾‾‾‾▯‾ō]        |
+    1.4s  |F↓  2min|
+    1.4s  |F↑  4min|
+    1.4s  |F↓ 12min|
+    1.3s  |F↑ 19min|
+buses
+    2.8s  |        [‾ō‾ BUS ō‾ō‾]        |
+    1.4s  |M14 6min|
+    1.3s  |M9 16min|
+air
+    1.3s  |__AIR__ |  (blinking)
+    1.6s  |AQI 132 |  (blinking)
+    4.5s  |Unhealthy for some|  (blinking)
+uv
+    1.6s  |UV 7    |
+    1.5s  |High    |
+well
+    1.4s  |N.P. WELL |
+    4.1s  | -27.31 |
+    5.0s  |‾-03.21‾|
+    1.2s  | RECORD |
+    1.3s  |  LOW   |
+    1.5s  |N.P. WELL |
+iss
+    1.7s  |ISS OVER|
+hurricane
+    1.8s  |NOAA NHC|
+    1.4s  |Madeup  |
+    1.4s  |CAT 3   |
+    1.4s  |714mi S |
+    1.3s  |N 14mph |
+launch
+    1.4s  |Launch  |
+    1.6s  |Test-1  |
+    1.6s  |Falcon 9|
+    1.5s  |T-27h29m|
+sports
+    1.4s  |LIBERTY |
+    1.6s  |61-58   |
+    1.4s  |vs LV   |
+    1.5s  |Q3 5:21 |
+news
+   10.5s  |Scientists & cafe owners agree: "It's fine"|
+tide
+    2.3s  |       _-‾ TIDE ‾-_        |
+    1.4s  |Low     |
+    4.0s  |3-31pm 0.4ft|
+--- 2026-12-31T23:59
+season
+    1.4s  | SEASON |
+    6.1s  |Deer shed their antlers|
+    2.0s  |65 OF 72|
+seasons
+    2.1s  |5 OF 72* Season *        |
+    1.4s  |Spring  |
+    1.5s  |79 days |
+moon
+    1.5s  |  Moon  |
+    4.1s  |Last Quarter|
+    1.3s  |New 7d  |
+--- 2027-01-01T00:00
+season
+    1.4s  | SEASON |
+    7.1s  |Wheat sprouts under the snow|
+    2.0s  |66 OF 72|
+seasons
+    2.1s  |6 OF 72* Season *        |
+    1.4s  |Spring  |
+    1.5s  |78 days |
+moon
+    1.5s  |  Moon  |
+    4.1s  |Last Quarter|
+    1.3s  |New 7d  |
+--- 2028-02-29T12:00
+season
+    1.4s  | SEASON |
+    5.7s  |Mist starts to linger|
+    2.0s  |5 OF 72 |
+seasons
+    2.1s  | OF 72 * Season *        |
+    1.4s  |Spring  |
+    1.5s  |19 days |
+moon
+    1.5s  |  Moon  |
+    4.7s  |Waxing Crescent|
+    1.3s  |Full 10d|
+--- 2026-06-20T12:00
+season
+    1.4s  | SEASON |
+    4.9s  |Plums turn yellow|
+    2.0s  |27 OF 72|
+seasons
+    2.1s  |7 OF 72* Season *        |
+    1.4s  |Summer  |
+    1.5s  |Tomorrow|
+moon
+    1.5s  |  Moon  |
+    4.7s  |Waxing Crescent|
+    1.3s  |Full 9d |
+--- the countdowns
+retirement
+    4.8s  | 4 DAYS DAYS UNTIL RETIREMENT        |
+    1.6s  | 4 DAYS |
+gta
+    0.2s  |▒▒▒▒▒▒▒▒|
+    0.2s  |        |
+    0.3s  |        |
+    0.7s  |  NATE  |
+    0.9s  | IT IS  |
+    0.9s  |FINALLY |
+    0.2s  |▒▒▒▒▒▒▒▒|
+    1.1s  |  HERE  |
+   11.0s  | GTA VI |
+    3.0s  | GTA VI |  (blinking)
+    0.2s  |▒▒▒▒▒▒▒▒|
+    0.2s  |        |
