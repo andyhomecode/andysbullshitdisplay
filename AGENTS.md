@@ -29,12 +29,12 @@ animation looks good; ask them.
 | `src/settings.h` | `settings`: the subset that can change at run time. Read these here, not from `config.h` |
 | `src/main.cpp` | `setup()` and `loop()` |
 | `src/feeds/feed.h` | `struct Feed`, every feed's `extern`, and the includes a feed needs |
-| `src/feeds/schedule.cpp` | `ALWAYS` (every cycle, in order) and `RANDOM_FEEDS` (picked by weight) |
+| `src/feeds/schedule.cpp` | The tables: `COUNTDOWNS`, `ALWAYS` (every cycle, in order) and `RANDOM_FEEDS` (picked by weight) |
 | `src/feeds/*.cpp` | One file per data source |
 | `src/feeds/cap.*` | `showAlert()`, and which government alerts are worth showing |
-| `src/countdowns/` | One-off countdowns, with takeovers and parties |
+| `src/countdowns/` | One-off countdowns. Each is a list of phases: until when, how often, what to show, and whether it takes over |
 | `src/display/` | `display` (frames, scrolling, brightness), `transitions`, `glyphs`, `loading_clock` |
-| `src/net/` | `http`, and `wifi_setup`, the setup page |
+| `src/net/` | `http`, and `wifi_setup`: joining, rejoining, and the setup page it opens when it can't |
 | `src/util/` | Time, text, distance |
 | `host/` | The fake Arduino that `tools/preview` runs on |
 | `test/replies/` | Hand-written API replies, and the frames they should give |

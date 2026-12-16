@@ -14,7 +14,8 @@ Waaaay too much info to be useful on a 8-character display, but why not.
 
 Every cycle, when there's something to say:
 
-- **Countdowns**: Michele's retirement and Nate's GTA VI. Two worked examples to copy or turn off.
+- **Countdowns**: Michele's retirement and Nate's GTA VI. Two worked examples to copy or turn off. On the big day, one
+  can take over the whole display.
 - **Alerts**: urgent ntfy messages, NWS weather alerts, NYC emergency alerts, big quakes near Tokyo,
   planes nearby squawking an emergency, and an aurora that could reach this far south. The tag
   blinks; the text holds still so you can read it.
@@ -57,7 +58,6 @@ inconclusive lookup still shows the plane rather than hiding it. See
 
 - [ESP32-S3 Wroom 1 Dev Board](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/index.html) (or compatible board)
 - 2x [Adafruit 14-Segment LED Backpacks, Product ID: 2157](https://www.adafruit.com/product/2157) (I2C addresses 0x70 and 0x71)
-- Physical [switch](https://www.nintendo.com/us/gaming-systems/switch-2/) connected to GPIO 13 (for mode selection)
 - [USB cable](https://www.amazon.com/dp/B0DF1RRT3N) for power and programming
 - 3D printed a case using this cool [OpenSCAD](https://openscad.org/) Ultimate [Box Maker](https://www.thingiverse.com/thing:1264391) on a [Prusa Mini+](https://www.prusa3d.com/category/original-prusa-mini/)
 
@@ -65,7 +65,6 @@ inconclusive lookup still shows the plane rather than hiding it. See
 
 - **I2C SDA**: GPIO 9
 - **I2C SCL**: GPIO 18
-- **Mode Switch**: GPIO 13 (INPUT_PULLUP)
 
 ## Software Setup
 
@@ -153,18 +152,19 @@ More pictures coming
 
 ### Initial Setup
 
-1. With the mode switch in **SETUP** position (LOW), power on the device.
-2. The device creates a WiFi access point named "SUBWAY-ESP32" (no password).
-3. Connect your phone/computer to this network.
-4. Open a browser and go to `http://192.168.4.1` or whatever IP is shown.  HTTP only. No HTTPS.
-5. Enter your WiFi SSID and password, then save.
-6. The device will restart and attempt to connect to your WiFi.
+1. Plug it in. With no WiFi to join, it opens its own network, `BULLSHIT` (no password).
+2. Connect your phone/computer to that. The setup page should pop up; if not, go to `http://192.168.4.1` or whatever
+   IP is shown.  HTTP only. No HTTPS.
+3. Enter your WiFi SSID and password, then save. It restarts and joins.
+
+Moved house, or changed the password? Same thing: when it can't join, the page comes back.
 
 ### Normal Operation
 
-1. Set the mode switch to **RUN** position (HIGH).
-2. It connects to WiFi, shows its IP address, syncs the clock over NTP, and starts fetching.
-3. If WiFi fails, it displays "No Wi-fi" and restarts.
+1. It connects to WiFi, shows its IP address, syncs the clock over NTP, and starts fetching.
+2. If WiFi drops, it blinks `NO WI-FI` for a minute while it tries to get back on, then restarts.
+3. If it still can't, it opens the setup page, and tries your WiFi again every few minutes. So after a power cut it sorts
+   itself out once the router's up.
 
 ## Making it yours
 
@@ -174,7 +174,8 @@ countdowns. Set `HOME_LAT`, `HOME_LON` and `HOME_TZ` first; a lot follows from t
 
 - **How often each feed shows**: the weights in [`src/feeds/schedule.cpp`](src/feeds/schedule.cpp). 0 is never.
 - **How often each one fetches**: the `..._REFETCH_MS` at the top of its file in `src/feeds/`.
-- **WiFi credentials**: in the ESP32's flash. Set them in setup mode.
+- **WiFi credentials**: in the ESP32's flash. To change them while the old ones still work, `pio run -t erase`,
+  flash it again, and it'll ask.
 
 A few feeds are about one particular place and need a new API, not a new setting: the trains, buses, NYC
 emergency alerts, 311 and NY power. If you're somewhere else, set their weight to 0 (or take them out of `ALWAYS`) and
@@ -194,7 +195,7 @@ and curl.
 ## Troubleshooting
 
 - **No serial output**: 9600 baud, and it doesn't work on Linux for some reason. Use `tools/preview --log`.
-- **WiFi not connecting**: check the credentials in setup mode.
+- **WiFi not connecting**: it opens the setup page (`BULLSHIT`) by itself; check the password there. 2.4 GHz only.
 - **Displays not working**: check the I2C connections and addresses (0x70 and 0x71).
 - **Board not detected**: try a different USB port/cable or press the reset button.
 - **All trains show `NOW` or the wrong minutes**: NTP didn't sync. The code falls back to the feed's own clock, which

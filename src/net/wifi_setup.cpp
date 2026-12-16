@@ -14,26 +14,22 @@
 //    \_/\_/  |_|_|   |_|  \__/___/  \____\___/|_| |_|_| |_|\__, |
 //                                                          |___/
 //
-// The captive-portal setup flow: an open AP + tiny web form to save WiFi
-// creds to flash, used when the mode switch is in SETUP.
+// If there's a saved network and it's up, join it. If not, the display becomes
+// one: an open network with a tiny web form on it, to save the Wi-Fi name and
+// password to flash.
+//
+// After a power cut the display is up long before the router is, so the page
+// can't be a dead end: every few minutes it restarts and tries the saved
+// network again, after a longer wait if someone's on the setup one.
+#define JOIN_TIMEOUT_MS   20000UL
+#define DROPPED_WAIT_MS   60000UL    // how long a lost connection gets to come back
+#define SETUP_IDLE_MS     180000UL   // the page's time limit if nobody's on the setup network...
+#define SETUP_BUSY_MS     600000UL   // ...and if someone is
+
 static WebServer server(80);
 static DNSServer dnsServer;
-
-// Buffer to hold the final HTML page
+static Preferences preferences;  // flash; survives restarts and new firmware
 static char htmlPage[2048];
-
-// Replace with default credentials if desired,
-// don't need to since it'll spin up an AP and website for you to configure it.
-static const char *DEFAULT_SSID = "MyWiFi";
-static const char *DEFAULT_PASSWORD = "MyPassword";
-
-// Timeout for connecting to Wi-Fi
-const unsigned long WIFI_TIMEOUT_MS = 20000;
-
-// store settings between sessions
-static Preferences preferences;
-
-bool g_wifiConnected = false;  // global variable to show WiFi state
 
 // HTML template for the configuration page
 static const char *htmlTemplate =
@@ -56,123 +52,106 @@ static const char *htmlTemplate =
   "</body>\n"
   "</html>\n";
 
-static bool connectToWiFi(const char *ssid, const char *password) {
-  WiFi.begin(ssid, password);
-  Serial.printf("Connecting to WiFi: %s\n", ssid);
+static bool join(const String &ssid, const String &password) {
+  WiFi.begin(ssid.c_str(), password.c_str());
+  Serial.printf("Connecting to WiFi: %s\n", ssid.c_str());
 
-  unsigned long startTime = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - startTime < WIFI_TIMEOUT_MS) {
+  unsigned long start = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - start < JOIN_TIMEOUT_MS) {
     delay(500);
     Serial.print(".");
   }
-
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.printf("\nConnected to %s\n", ssid);
-    Serial.printf("IP Address: %s\n", WiFi.localIP().toString().c_str());
-
-    char tempOut[20];
-    sprintf(tempOut, "IP %s", WiFi.localIP().toString().c_str());
-    showText(tempOut);
-    return true;
-  } else {
-    Serial.println("\nFailed to connect.");
-
-    char tempOut[20];
-    for (int i = 0; i < 3; i++)
-      showText("Wi-Fi Failed to Connect");
-
-    return false;
-  }
+  return WiFi.status() == WL_CONNECTED;
 }
 
-bool connectToSavedWiFi() {
-  preferences.begin("wifi-creds", false);
+static void sendPage() { server.send(200, "text/html", htmlPage); }
 
-  // get the stored Wifi credentials
-  String ssid = preferences.getString("ssid", DEFAULT_SSID);
-  String password = preferences.getString("password", DEFAULT_PASSWORD);
-  g_wifiConnected = connectToWiFi(ssid.c_str(), password.c_str());
-  return g_wifiConnected;
+static void savePage() {
+  if (!server.hasArg("ssid") || !server.hasArg("password")) {
+    server.send(400, "text/html", "<h1>Invalid Input</h1>");
+    return;
+  }
+  // No password for the same network means "keep the one you have". For a new
+  // one, it means the network is open.
+  bool sameNetwork = server.arg("ssid") == preferences.getString("ssid", "");
+  if (server.arg("password").length() || !sameNetwork)
+    preferences.putString("password", server.arg("password"));
+  preferences.putString("ssid", server.arg("ssid"));
+
+  server.send(200, "text/html", "<h1>Saved.</h1><p>It's restarting to try that network. "
+              "If it can't get on, " SETUP_NETWORK " will be back in a minute, so you can have another go.</p>");
+  delay(1000);
+  ESP.restart();
 }
 
-void startAccessPoint() {
-  const char *apSSID = "SUBWAY-ESP32";
-  const char *apPassword = "";  // no password,
-                                //the Wifi AP is only on when the switch is in SETUP,
-                                // and with Arduino's Harvard architecture there's very little attack surface for overflows or other such shenanigans
-
-  if (g_wifiConnected) {
-    // if we're already connected to wifi for some reason, restart so we can start the AP.
-    ESP.restart();
-  }
-
-  showText("Connect to SUBWAY-ESP32...");
-
-  WiFi.softAP(apSSID, apPassword);
-  IPAddress IP = WiFi.softAPIP();
-  Serial.printf("AP started. IP: %s\n", IP.toString().c_str());
-
-  char tempOut[20];
-  sprintf(tempOut, "IP %s", IP.toString().c_str());
-
-  for (int i = 0; i < 3; i++)
-    showText(tempOut);
-
-  dnsServer.start(53, "*", IP);
-
+// Never returns: it ends in a restart.
+static void runSetupPage(const String &savedSsid) {
+  WiFi.mode(WIFI_AP);  // and stop looking for the saved network; they'd share one radio
+  WiFi.softAP(SETUP_NETWORK);  // no password, so you can get on from anything
+  IPAddress ip = WiFi.softAPIP();
+  Serial.printf("AP started. IP: %s\n", ip.toString().c_str());
 
   // Prefill the form with the saved network -- but never its password: this
-  // AP is open, so anyone nearby can read the page.
-  preferences.begin("wifi-creds", false);
-  String ssid = preferences.getString("ssid", "");
-
-
-  Serial.printf("ssid: %s\n", ssid.c_str());
-
-
+  // network is open, so anyone nearby can read the page.
+  String ssid = savedSsid;
   ssid.replace("&", "&amp;");
   ssid.replace("\"", "&quot;");
   snprintf(htmlPage, sizeof(htmlPage), htmlTemplate, ssid.c_str());
 
-
-  server.on("/", HTTP_GET, []() {
-    server.send(200, "text/html", htmlPage);
+  // Every name leads here, and every page leads to the form, which is what
+  // makes a phone pop it up by itself.
+  dnsServer.start(53, "*", ip);
+  server.on("/", HTTP_GET, sendPage);
+  server.on("/save", HTTP_POST, savePage);
+  server.onNotFound([]() {
+    server.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/");
+    server.send(302, "text/plain", "");
   });
-
-
-  // preferences saves wifi creds to non-volatile memory on the ESP32
-  server.on("/save", HTTP_POST, []() {
-    if (server.hasArg("ssid") && server.hasArg("password")) {
-      // No password for the same network means "keep the one you have". For a
-      // new one, it means the network is open.
-      bool sameNetwork = server.arg("ssid") == preferences.getString("ssid", "");
-      if (server.arg("password").length() || !sameNetwork)
-        preferences.putString("password", server.arg("password"));
-      preferences.putString("ssid", server.arg("ssid"));
-
-      server.send(200, "text/html", "<h1>Credentials Saved.</h1><p>Disconnect from setup Wi-Fi and flip switch to RUN. And catch some trains!</p>");
-      delay(1000);
-      ESP.restart();
-    } else {
-      server.send(400, "text/html", "<h1>Invalid Input</h1>");
-    }
-  });
-
   server.begin();
+  unsigned long start = millis();
 
-  // begin endless loop of waiting for requests and handling them.
-  while (true) {
-
-    // did someone flip the switch to Run from Setup?
-    if (digitalRead(SWITCH_PIN) == HIGH) {
-      // let them know and reboot.
-      showText("-REBOOT-");
-      delay(300);
-      ESP.restart();
+  // Straight to the LEDs, with no animation: a phone waiting on the page
+  // shouldn't have to wait on us. 192.168.4.1 is 8 digits, so it just fits.
+  const String frames[] = {"JOIN", "WI-FI", SETUP_NETWORK, "THEN", "GO TO", foldDots(ip.toString())};
+  const size_t numFrames = sizeof(frames) / sizeof(frames[0]);
+  setBrightnessBoth(BRIGHT_FULL);
+  for (;;) {
+    writeRawFrame(center8(frames[millis() / 1500 % numFrames]));
+    for (int i = 0; i < 20; i++) {
+      dnsServer.processNextRequest();
+      server.handleClient();
+      delay(5);
     }
-
-    showText("-Setup-");
-    dnsServer.processNextRequest();
-    server.handleClient();
+    unsigned long limit = WiFi.softAPgetStationNum() ? SETUP_BUSY_MS : SETUP_IDLE_MS;
+    if (savedSsid.length() && millis() - start > limit) ESP.restart();
   }
+}
+
+void connectWiFi() {
+  preferences.begin("wifi-creds", false);
+  String ssid = preferences.getString("ssid", "");
+
+  if (ssid.length() && join(ssid, preferences.getString("password", ""))) {
+    Serial.printf("\nConnected to %s, IP %s\n", ssid.c_str(), WiFi.localIP().toString().c_str());
+    showText("IP " + WiFi.localIP().toString());
+    return;
+  }
+  if (ssid.length()) showText("Can't join " + ssid);
+  runSetupPage(ssid);
+}
+
+void waitForWiFi() {
+  if (WiFi.status() == WL_CONNECTED) return;
+
+  // ruh roh. The ESP32 keeps trying to rejoin on its own.
+  Serial.println("Lost the WiFi");
+  showFrame("NO WI-FI", 0);
+  blink(true);
+  for (unsigned long start = millis(); millis() - start < DROPPED_WAIT_MS; delay(250)) {
+    if (WiFi.status() == WL_CONNECTED) {
+      blink(false);
+      return;
+    }
+  }
+  ESP.restart();  // maybe better luck next time?
 }

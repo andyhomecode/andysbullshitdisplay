@@ -2,6 +2,14 @@
 
 The version number is `VERSION` in `src/config.h`.
 
+## 10.1 - Dec 16, 2026
+
+- No more setup switch. When it can't join your Wi-Fi it opens `BULLSHIT`, its own network, with the setup page; it keeps trying yours too.
+- A dropped connection gets a minute to come back before it restarts.
+- Sonos checks every room. With the living room paused, the dining room never showed.
+- Countdowns are lists of phases, so any of them can take over the display. `DEMO_COUNTDOWNS` replaces `DEMO_RETIREMENT_PARTY` and `DEMO_GTA`.
+- The project is called andysbullshitdisplay now.
+
 ## 10.0 - Dec 16, 2026
 
 - Same display, new insides: `main.cpp` (6,946 lines) is now a file per feed, plus `display/`, `net/` and `util/`.

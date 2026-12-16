@@ -65,6 +65,37 @@ at most. `nullptr` for the third means "always", and for the fourth, "nothing to
 
 The rules about eight columns, memory, and what to do when the network fails are in [AGENTS.md](AGENTS.md). They're short.
 
+## Adding a countdown
+
+Also one file. `src/countdowns/birthday.cpp`:
+
+```cpp
+#include "countdowns/countdowns.h"
+
+static const LocalTime BIRTHDAY = {2027, 3, 14, 0, 0};
+
+static void showDays(long now) {
+  showHeader("BIRTHDAY");
+  showFrame(center8(String((localMinutes(BIRTHDAY) - now) / 1440 + 1) + " DAYS"), 2500);
+}
+
+const char *const FRAMES[] = {"HAPPY", "BIRTH", "DAY"};
+static void showTheDay(long) { showParty(FRAMES, 3, "HAPPY BIRTHDAY"); }
+
+static const Phase PHASES[] = {
+  // until (local)      1 in  takeover
+  {{2027, 3, 14, 0, 0}, 5,    false,   showDays},
+  {{2027, 3, 15, 0, 0}, 1,    true,    showTheDay},
+};
+const Countdown birthdayCountdown = {"birthday", &settings.showBirthday, PHASES, 2};
+```
+
+Phases run in order, each until its time, and it's over after the last one. "1 in 5" shows it one cycle in five. A takeover
+is the whole display, with no feeds and no fetches, so save it for the day.
+
+Declare it in `countdowns.h`, give it a row in `COUNTDOWNS` in `schedule.cpp`, and add its switch to `config.h` and
+`settings.h`. Then have a look at each phase: `tools/preview --at 2027-03-14T09:00 birthday`.
+
 ## Before you send it
 
 ```sh

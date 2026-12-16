@@ -13,7 +13,7 @@
 //
 // Keys go in include/secrets.h, never here -- this file is on GitHub.
 
-#define VERSION "10.0"
+#define VERSION "10.1"
 
 // What it calls itself, to the sites it asks for data (some refuse to answer
 // strangers) and on the setup page. If you fork this, point them at your copy.
@@ -38,11 +38,15 @@
 #define STR(x)  STR_(x)
 
 // --- Hardware --------------------------------------------------------------
-#define SWITCH_PIN 13  // GPIO pin for mode switch
 #define SDA 9
 #define SCL 18
 #define DISPLAY_LEFT_ADDR  0x70
 #define DISPLAY_RIGHT_ADDR 0x71
+
+// --- Wi-Fi ---------------------------------------------------------------------
+// The network it opens when it can't join yours, so you can give it a new one.
+// Up to 8 characters, so the display can show it whole.
+#define SETUP_NETWORK "BULLSHIT"
 
 // --- Home --------------------------------------------------------------------
 // Plain decimal numbers, nothing after them: they get pasted into URLs too.
@@ -180,9 +184,9 @@ const char *const SONOS_ROOMS[] = { "Living Room", "Dining Room" };
 #define SHOW_GTA        1
 
 // --- Demos ------------------------------------------------------------------------
-// Things to play once at boot, to check them on the real display. Leave them
-// off in anything you commit.
-#define DEMO_FEEDS ""           // feeds by name, once Wi-Fi's up: "voyager,dsn,311", or "all"
+// Things to play once at boot, when Wi-Fi's up and the clock is set, to check
+// them on the real display. Leave them off in anything you commit.
+#define DEMO_FEEDS ""           // feeds by name: "voyager,dsn,311", or "all"
 #define DEMO_TRANSITIONS 0      // every transition and highlight, by name
 #define DEMO_COUNTDOWNS 0       // every phase of every countdown, parties and all
 #define DEMO_NIGHT_DIM 0        // treat every hour as night

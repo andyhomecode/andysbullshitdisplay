@@ -29,7 +29,7 @@
 //   util/        time, text and distance helpers
 //
 // Hardware: ESP32-S3 Wroom 1 Dev Board, two Adafruit 14-segment
-// LED backpacks (0x70 / 0x71), mode switch on GPIO 13.
+// LED backpacks (0x70 / 0x71).
 //
 // for the ESP32-S3 Wroom 1 Dev Board,
 // use the COM port, not USB
@@ -37,7 +37,6 @@
 // built on PlatformIO on linux
 
 #include <Arduino.h>
-#include <WiFi.h>
 #include <Wire.h>
 #include <time.h>
 #include "config.h"
@@ -54,13 +53,24 @@
 // |____/ \___|\__|\__,_| .__/
 //                      |_|
 
+// NTP, so we can turn arrival timestamps into a countdown. time(nullptr) is
+// UTC, like the feeds' timestamps; the time zone is for localtime_r().
+static void startClock() {
+  configTzTime(HOME_TZ, "pool.ntp.org", "time.nist.gov");
+  for (int i = 0; i < 20 && time(nullptr) < CLOCK_VALID; i++) delay(250);
+  Serial.printf("NTP epoch: %ld\n", (long)time(nullptr));
+}
+
+// Whichever DEMO_* are on in config.h; normally none.
+static void runDemos() {
+  if (DEMO_TRANSITIONS) demoTransitions();
+  if (DEMO_COUNTDOWNS)  demoCountdowns();
+  demoFeeds();
+}
+
 void setup() {
   Serial.begin(9600);
   Serial.println("Board started");
-
-  pinMode(SWITCH_PIN, INPUT_PULLUP);  // enable the setup vs run switch
-
-  Serial.print("in Setup\n");
 
   Wire.begin(SDA, SCL);  // SDA pin 9 and one in on LCD board, SLC pin 18 and rightmost on LCD board
   displayBegin();
@@ -69,27 +79,9 @@ void setup() {
   showText("Andy's Bullshit Display");
   showText(" V " VERSION);
 
-  if (DEMO_TRANSITIONS)      demoTransitions();
-  if (DEMO_COUNTDOWNS)       demoCountdowns();
-
-  // If Setup switch is in RUN, try to connect to WiFi using stored creds
-  if (digitalRead(SWITCH_PIN) == HIGH && connectToSavedWiFi()) {
-    // Kick off NTP so we can turn arrival timestamps into a countdown.
-    // Work in UTC (offset 0); the feed's timestamps carry their own offset.
-    configTime(0, 0, "pool.ntp.org", "time.nist.gov");
-    for (int i = 0; i < 20 && time(nullptr) < CLOCK_VALID; i++) {
-      delay(250);
-    }
-    Serial.printf("NTP epoch: %ld\n", (long)time(nullptr));
-
-    // localtime_r() (sunrise/sunset/tide display formatting) needs a
-    // real local zone, DST included -- time(nullptr) itself is unaffected by TZ,
-    // so this doesn't touch anything upstream that already assumes UTC.
-    setenv("TZ", HOME_TZ, 1);
-    tzset();
-
-    demoFeeds();
-  }
+  connectWiFi();  // or run the setup page until it can
+  startClock();
+  runDemos();
 }
 
 
@@ -103,43 +95,22 @@ void setup() {
 // **********************************************************
 
 void loop() {
-
   Serial.println("Start of loop");
 
-  // check to see if the mode switch is set to SETUP
-  if (digitalRead(SWITCH_PIN) == LOW) {
-    // we're in setup mode
+  waitForWiFi();
 
-    // so show the web server and handle it.
-    showText("*Setup*");
-    startAccessPoint();  // we're not coming back from there.  It starts the wifi access point and web server.
-  } else {
+  // here's the meat
+  runCycle();
 
-
-    if (WiFi.status() != WL_CONNECTED) {
-      // ruh roh.  Not connected to wi-fi.
-      showText("No Wi-fi");
-      ESP.restart();  // maybe better luck next time?
-    }
-
-    if (g_wifiConnected) {
-      // here's the meat
-      runCycle();
-    } else {
-      Serial.println("Not connected to Wi-Fi.");
-      showText("No Wi-fi");
-      ESP.restart();
-      //
-      //   .------------------------.
-      //  ( Is this the uptown side? )
-      //   `-----------.  ,---------'
-      //     ___________\ |____________
-      //   _|___________________________|_
-      //  |  __   __   __   __   __   __  |
-      //  |_|__|_|__|_|__|_|__|_|__|_|__|_|
-      //  |_____________________________ _|
-      //     (O)                   (O)
-      //
-    }
-  }
+  //
+  //   .------------------------.
+  //  ( Is this the uptown side? )
+  //   `-----------.  ,---------'
+  //     ___________\ |____________
+  //   _|___________________________|_
+  //  |  __   __   __   __   __   __  |
+  //  |_|__|_|__|_|__|_|__|_|__|_|__|_|
+  //  |_____________________________ _|
+  //     (O)                   (O)
+  //
 }
