@@ -64,7 +64,7 @@ static bool showAir(long) {
 }
 
 static bool showUv(long) {
-  if (g_air.uv < UV_SHOW_MIN) return false;
+  if (g_air.uv < settings.uvMin) return false;
   char frame[12];
   snprintf(frame, sizeof(frame), "UV %d", (int)roundf(g_air.uv));
   showFrame(frame, 1500);
@@ -73,4 +73,4 @@ static bool showUv(long) {
 }
 
 const Feed airFeed = {"air", showAir, [] { return g_air.aqi >= 0; }, fetchAir, 0};
-const Feed uvFeed = {"uv", showUv, [] { return g_air.uv >= UV_SHOW_MIN; }, fetchAir, 0};
+const Feed uvFeed = {"uv", showUv, [] { return g_air.uv >= settings.uvMin; }, fetchAir, 0};

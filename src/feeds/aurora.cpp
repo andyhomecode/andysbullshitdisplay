@@ -50,4 +50,4 @@ static bool showAurora(long) {
   return true;
 }
 
-const Feed auroraFeed = {"aurora", showAurora, [] { return g_kp >= AURORA_KP; }, fetchKp, KP_REFETCH_MS};
+const Feed auroraFeed = {"aurora", showAurora, [] { return g_kp >= settings.auroraMinKp; }, fetchKp, KP_REFETCH_MS};

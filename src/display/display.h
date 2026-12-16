@@ -12,9 +12,10 @@
 #include <Arduino.h>
 #include "config.h"
 #include "display/glyphs.h"
+#include "settings.h"
 
 // Backpack brightness levels (HT16K33 supports 0-15).
-#define BRIGHT_FULL 15   // parked frame
+#define BRIGHT_FULL (settings.brightness)  // parked frame
 #define BRIGHT_DIM   1   // while a frame fades/scrolls in
 #define BRIGHT_MIN   0   // dimmest still-lit level -- the loading clock
 

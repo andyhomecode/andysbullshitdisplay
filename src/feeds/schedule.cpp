@@ -23,7 +23,7 @@ static const Feed *const ALWAYS[] = {
   &sonosFeed,
 };
 
-// Everything else. Each cycle picks RANDOM_FEEDS_PER_CYCLE of these up front
+// Everything else. Each cycle picks settings.feedsPerCycle of these up front
 // and runs only their fetches, so a pass never waits on an API call for a feed
 // it isn't about to show.
 //
@@ -87,13 +87,13 @@ static const WeightedFeed RANDOM_FEEDS[] = {
 static bool hasData(const Feed &f) { return !f.has || f.has(); }
 
 // Draws feeds at random, weighted and without repeats, fetching each candidate
-// if it's due, until RANDOM_FEEDS_PER_CYCLE of them have data. Fills `out` and
+// if it's due, until settings.feedsPerCycle of them have data. Fills `out` and
 // returns how many it found.
-static int pickFeeds(const Feed *out[RANDOM_FEEDS_PER_CYCLE]) {
+static int pickFeeds(const Feed *out[COUNT(RANDOM_FEEDS)]) {
   static RefetchTimer timers[COUNT(RANDOM_FEEDS)];
   bool tried[COUNT(RANDOM_FEEDS)] = {false};
   int picked = 0;
-  while (picked < RANDOM_FEEDS_PER_CYCLE) {
+  while (picked < settings.feedsPerCycle) {
     long total = 0;
     for (size_t i = 0; i < COUNT(RANDOM_FEEDS); i++) if (!tried[i]) total += RANDOM_FEEDS[i].weight;
     if (total <= 0) break;  // ran out of candidates
@@ -135,7 +135,7 @@ void runCycle() {
     const Feed &f = *ALWAYS[i];
     if (f.fetch && timers[i].due(f.refetchMs)) f.fetch();
   }
-  const Feed *picks[RANDOM_FEEDS_PER_CYCLE];
+  const Feed *picks[COUNT(RANDOM_FEEDS)];
   int numPicks = pickFeeds(picks);
 
   progFinish();  // scramble the loading clock away

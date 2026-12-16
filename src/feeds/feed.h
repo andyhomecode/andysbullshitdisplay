@@ -19,6 +19,7 @@
 #include "display/loading_clock.h"
 #include "display/transitions.h"
 #include "net/http.h"
+#include "settings.h"
 #include "util/geo.h"
 #include "util/text_utils.h"
 #include "util/time_utils.h"

@@ -47,7 +47,7 @@ String g_frame = "        ";
 // (e.g. the dim loading clock) instead of snapping to full first.
 uint8_t g_bright = BRIGHT_FULL;
 
-// Is it in the NIGHT_*_HOUR window (config.h)? Never, until NTP has set the clock.
+// Is it between nightStartHour and nightEndHour? Never, until NTP has set the clock.
 bool isNight() {
 #if DEMO_NIGHT_DIM
   return true;
@@ -56,7 +56,8 @@ bool isNight() {
   if (t < CLOCK_VALID) return false;
   struct tm tmNow;
   localtime_r(&t, &tmNow);
-  return tmNow.tm_hour >= NIGHT_START_HOUR && tmNow.tm_hour < NIGHT_END_HOUR;
+  int h = tmNow.tm_hour, from = settings.nightStartHour, to = settings.nightEndHour;
+  return from <= to ? h >= from && h < to : h >= from || h < to;  // "10pm to 6" wraps
 }
 
 // g_bright keeps the requested level, so fades still take their usual time;

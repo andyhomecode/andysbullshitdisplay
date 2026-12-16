@@ -7,7 +7,7 @@
 // |____/| .__/ \___/|_|   \__|___/
 //       |_|
 //
-// Next (or just-finished, or in-progress) game for each team below, from
+// Next (or just-finished, or in-progress) game for each of TEAMS, from
 // ESPN's team endpoint -- free, no key, but unofficial. Each team's page is
 // 7-33 KB, with the game we want ("nextEvent") near the end, so:
 //  - only one team is refreshed per fetchSports() call: a team that's
@@ -22,11 +22,7 @@
 #define SPORTS_RECENT_S        (36L * 3600)   // keep showing a final this long after the start
 #define SPORTS_SOON_S          (72L * 3600)   // show an upcoming game this far ahead
 
-struct Team {
-  const char   *label;  // header frame
-  const char   *path;   // under ESPN_URL_BASE
-  const char   *abbr;   // ESPN's abbreviation for this team, to tell us from them
-  // the rest is the cache, zeroed/empty as a global
+struct Game {           // a team's latest, one per TEAMS entry
   char          state;  // 'p' upcoming, 'i' in progress, 'f' final, 0 nothing
   long          start;  // UTC
   bool          home;
@@ -36,15 +32,8 @@ struct Team {
   bool          fetched;
   unsigned long fetchedMs;
 };
-static Team g_teams[] = {
-  {"LIBERTY",  "basketball/wnba/teams/ny", "NY"},
-  {"KNICKS",   "basketball/nba/teams/ny",  "NY"},
-  {"METS",     "baseball/mlb/teams/nym",   "NYM"},
-  {"YANKEES",  "baseball/mlb/teams/nyy",   "NYY"},
-  {"NATS",     "baseball/mlb/teams/wsh",   "WSH"},
-  {"COMMNDRS", "football/nfl/teams/wsh",   "WSH"},
-};
-#define NUM_TEAMS (sizeof(g_teams) / sizeof(g_teams[0]))
+#define NUM_TEAMS (sizeof(TEAMS) / sizeof(TEAMS[0]))
+static Game g_games[NUM_TEAMS];
 
 // ESPN's game times are "2026-09-27T17:05Z" -- no seconds, which
 // isoToEpoch() wants.
@@ -56,7 +45,9 @@ static long espnTimeToEpoch(const char *iso) {
   return daysFromCivil(Y, Mo, D) * 86400L + h * 3600L + m * 60L;
 }
 
-static void fetchTeam(Team &t) {
+static void fetchTeam(size_t i) {
+  const Team &team = TEAMS[i];
+  Game &t = g_games[i];
   t.fetched   = true;
   t.fetchedMs = millis();
 
@@ -71,13 +62,13 @@ static void fetchTeam(Team &t) {
   fc["competitors"][0]["team"]["abbreviation"] = true;
 
   JsonDocument doc;  // parses just the nextEvent array, then stops reading
-  HttpRequest req(t.label, String(ESPN_URL_BASE) + t.path, 8000);
+  HttpRequest req(team.label, String(ESPN_URL_BASE) + team.path, 8000);
   if (!fetchBigJson(req, doc, filter, "\"nextEvent\":")) return;
 
   t.state = 0;
   JsonObject ev = doc[0];
   if (ev.isNull()) {  // nothing scheduled -- off-season
-    Serial.printf("SPORTS %s: no game\n", t.label);
+    Serial.printf("SPORTS %s: no game\n", team.label);
     return;
   }
   JsonObject comp  = ev["competitions"][0];
@@ -85,7 +76,7 @@ static void fetchTeam(Team &t) {
   for (JsonObject c : comp["competitors"].as<JsonArray>()) {
     JsonVariant sc    = c["score"];  // {"displayValue":"6"} here, a bare string elsewhere
     String      score = sc.is<JsonObject>() ? String(sc["displayValue"] | "") : String(sc | "");
-    if (String(c["team"]["abbreviation"] | "") == t.abbr) {
+    if (String(c["team"]["abbreviation"] | "") == team.abbr) {
       t.home    = String(c["homeAway"] | "") == "home";
       t.usScore = score;
       t.won     = c["winner"] | false;
@@ -98,26 +89,28 @@ static void fetchTeam(Team &t) {
   t.detail = String(comp["status"]["type"]["shortDetail"] | "");
   t.start  = espnTimeToEpoch(ev["date"] | "");
   t.state  = state == "pre" ? 'p' : state == "in" ? 'i' : state == "post" ? 'f' : 0;
-  Serial.printf("SPORTS %s: %c %s %s-%s %s\n", t.label, t.state ? t.state : '-',
+  Serial.printf("SPORTS %s: %c %s %s-%s %s\n", team.label, t.state ? t.state : '-',
                 t.opp.c_str(), t.usScore.c_str(), t.oppScore.c_str(), t.detail.c_str());
 }
 
 // Refreshes one team: a live game first, else whichever is most overdue.
 static void fetchSports() {
-  Team *pick = nullptr;
-  for (Team &t : g_teams) {
-    if (t.state == 'i' && millis() - t.fetchedMs >= SPORTS_LIVE_REFETCH_MS) { pick = &t; break; }
+  int pick = -1;
+  for (size_t i = 0; i < NUM_TEAMS && pick < 0; i++) {
+    const Game &t = g_games[i];
+    if (t.state == 'i' && millis() - t.fetchedMs >= SPORTS_LIVE_REFETCH_MS) pick = i;
   }
-  if (!pick) {
-    for (Team &t : g_teams) {
+  if (pick < 0) {
+    for (size_t i = 0; i < NUM_TEAMS; i++) {
+      const Game &t = g_games[i];
       if (t.fetched && millis() - t.fetchedMs < SPORTS_REFETCH_MS) continue;
-      if (!pick || (pick->fetched && (!t.fetched || t.fetchedMs < pick->fetchedMs))) pick = &t;
+      if (pick < 0 || (g_games[pick].fetched && (!t.fetched || t.fetchedMs < g_games[pick].fetchedMs))) pick = i;
     }
   }
-  if (pick) fetchTeam(*pick);
+  if (pick >= 0) fetchTeam(pick);
 }
 
-static bool teamIsNews(const Team &t, long now) {
+static bool teamIsNews(const Game &t, long now) {
   if (t.state == 'i') return true;
   if (now < CLOCK_VALID) return false;
   if (t.state == 'f') return now - t.start < SPORTS_RECENT_S;
@@ -127,7 +120,7 @@ static bool teamIsNews(const Team &t, long now) {
 
 static bool hasSports() {
   long now = (long)time(nullptr);
-  for (const Team &t : g_teams)
+  for (const Game &t : g_games)
     if (teamIsNews(t, now)) return true;
   return false;
 }
@@ -139,12 +132,14 @@ static bool hasSports() {
 static bool showSports(long nowEpoch) {
   int live[NUM_TEAMS], n = 0;
   for (size_t i = 0; i < NUM_TEAMS; i++)
-    if (teamIsNews(g_teams[i], nowEpoch)) live[n++] = i;
+    if (teamIsNews(g_games[i], nowEpoch)) live[n++] = i;
   if (!n) return false;
-  const Team &t = g_teams[live[random(n)]];
+  int i = live[random(n)];
+  const Team &team = TEAMS[i];
+  const Game &t = g_games[i];
 
   String vs = (t.home ? "vs " : "@ ") + t.opp;
-  showHeader(t.label);
+  showHeader(team.label);
   if (t.state == 'p') {
     showFrame(vs, 1500);
     time_t a = (time_t)t.start, b = (time_t)nowEpoch;

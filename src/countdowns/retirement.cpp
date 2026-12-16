@@ -109,7 +109,7 @@ static bool showRetirement(long nowEpoch) {
 }
 
 bool showRetirementTakeover() {
-  if (!SHOW_RETIREMENT) return false;
+  if (!settings.showRetirement) return false;
   RetirePartyMode party = retirementParty((long)time(nullptr));
   if (party == PARTY_NONE) return false;
   showRetirementParty(party);
@@ -121,4 +121,4 @@ void demoRetirement() {
   showRetirementParty(PARTY_RETIRED);
 }
 
-const Feed retirementFeed = {"retirement", showRetirement, [] { return SHOW_RETIREMENT != 0; }, nullptr, 0};
+const Feed retirementFeed = {"retirement", showRetirement, [] { return settings.showRetirement; }, nullptr, 0};

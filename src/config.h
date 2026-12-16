@@ -46,7 +46,9 @@
 #define HOME_TZ  "EST5EDT,M3.2.0,M11.1.0"  // POSIX time zone, DST rules included
 
 // --- Display -----------------------------------------------------------------
-// Night dimming: midnight to 6am local, nothing goes above BRIGHT_MIN. Needs
+#define BRIGHTNESS 15          // 0-15
+
+// Night dimming: midnight to 6am local, everything's at its dimmest. Needs
 // NTP (and the TZ set after it); before that it's never night.
 #define NIGHT_START_HOUR 0
 #define NIGHT_END_HOUR   6
@@ -137,6 +139,26 @@ const char *const FAA_AIRPORTS[] = {"EWR", "LGA", "JFK"};
 
 // --- Neighbors --------------------------------------------------------------------
 #define C311_ZIP        "10002"
+
+// --- Sports -----------------------------------------------------------------------
+// The path is the team's page on espn.com, API style; `abbr` is what ESPN calls
+// them on the scoreboard, to tell us from them.
+struct Team {
+  const char *label;  // the header, up to 8 characters
+  const char *path;
+  const char *abbr;
+};
+const Team TEAMS[] = {
+  {"LIBERTY",  "basketball/wnba/teams/ny", "NY"},
+  {"KNICKS",   "basketball/nba/teams/ny",  "NY"},
+  {"METS",     "baseball/mlb/teams/nym",   "NYM"},
+  {"YANKEES",  "baseball/mlb/teams/nyy",   "NYY"},
+  {"NATS",     "baseball/mlb/teams/wsh",   "WSH"},
+  {"COMMNDRS", "football/nfl/teams/wsh",   "WSH"},
+};
+
+// --- Horoscopes --------------------------------------------------------------------
+const char *const HOROSCOPE_SIGNS[] = {"virgo", "capricorn", "aquarius"};
 
 // --- Sonos ------------------------------------------------------------------------
 // Show what's playing in the group that has one of these rooms.

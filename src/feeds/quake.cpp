@@ -39,7 +39,7 @@ static void fetchQuake() {
     long      age = now - (long)(tms / 1000);
 
     if (age < 0 || age > EQ_MAX_AGE_S) continue;            // too old / clock skew
-    if (mag < EQ_MIN_MAG && !tsu) continue;                 // not big enough, no tsunami
+    if (mag < settings.quakeMinMag && !tsu) continue;                 // not big enough, no tsunami
 
     JsonArray xy = f["geometry"]["coordinates"];             // [lon, lat, depth]
     float lon = xy[0] | 0.0f, lat = xy[1] | 0.0f;

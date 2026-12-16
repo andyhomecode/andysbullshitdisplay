@@ -129,4 +129,4 @@ void demoGta() {
   showGtaLaunchDay();
 }
 
-const Feed gtaFeed = {"gta", showGta, [] { return SHOW_GTA != 0; }, nullptr, 0};
+const Feed gtaFeed = {"gta", showGta, [] { return settings.showGta; }, nullptr, 0};
