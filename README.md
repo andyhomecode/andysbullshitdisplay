@@ -175,8 +175,8 @@ Waaaay too much info to be useful on a 8-character display, but why not.
   the new data in, then fades back up — applies to every data field, not just
   fixed-width ones; longer content (alert text, WX conditions/forecast, the
   quake line, horoscope) marquees across after its fade-in. Headers land
-  through a random scramble, shutter, wipe, ripple, piston or segment morph;
-  full-width ones then get an arrow shot through them.
+  through a random scramble, shutter, wipe, wave, ripple, piston or segment
+  morph; full-width ones then get an arrow shot through them.
 - **Decoupled fetch**: each source (trains ~30s, adsb.lol ~20s, buses ~30s,
   weather ~5min, NYC OEM ~5min, Citi Bike ~30s, ISS ~20s, NHC ~30min) polls on
   its own clock and the display loops off the caches between fetches. A
@@ -674,6 +674,9 @@ This project is open-source. See the original repository for licensing details.
 Feel free to submit issues or pull requests for improvements!
 
 ## Version
+ - version 8.9
+ - Dec 16, 2026
+ - Wave transition: a solid sine hump rolls across, either way, and leaves the new text behind it.
  - version 8.8
  - Oct 27, 2026
  - Nate's GTA VI countdown, one cycle in 10; every cycle for TOMORROW and launch day. `DEMO_GTA` plays all three at boot.

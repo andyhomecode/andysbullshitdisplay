@@ -828,6 +828,35 @@ void wipeMorph(const String &from, const String &to, bool leftToRight, int stepM
   }
 }
 
+// A solid sine hump four columns wide rolls across. Its front slope rises over
+// `from`; the crest covers a full column, which is where the text changes, and
+// the back slope falls away to uncover `to`.
+#define WAVE_SLICES 20
+
+void waveMorph(const String &from, const String &to, bool leftToRight, int stepMs = 14) {
+  uint16_t a[8], b[8], segs[8];
+  glyphsOf(from, a);
+  glyphsOf(to, b);
+  const int n = 8 * 5;
+  for (int e = 1; e < n + WAVE_SLICES; e++) {  // how far the front edge has got
+    for (int i = 0; i < 8; i++) {
+      segs[i] = 0;
+      for (int sl = 0; sl < 5; sl++) {
+        int p = i * 5 + sl;
+        if (!leftToRight) p = n - 1 - p;
+        float u = constrain((float)(e - p) / WAVE_SLICES, 0.0f, 1.0f);  // front to back
+        float height = 5 * sinf(u * (float)M_PI);  // in rows
+        uint16_t cover = 0;
+        for (int r = 0; r < 5; r++)
+          if (height > r + 0.5f) cover |= SEG_ROWS[r];
+        segs[i] |= (cover | (u < 0.5f ? a[i] : b[i])) & SEG_SLICES[sl];
+      }
+    }
+    writeSegs(segs);
+    delay(stepMs);
+  }
+}
+
 // An arrow shoots through `text` a column at a time along the middle bar,
 // its shaft trailing over the three columns it just passed. It inverts what
 // it crosses -- a lit segment goes dark under it -- so it shows over anything.
@@ -927,6 +956,8 @@ const Transition TRANSITIONS[] = {
   {"SHUT DN",  [](const String &f, const String &t) { shutterMorph(f, t, false); }},
   {"WIPE >",   [](const String &f, const String &t) { wipeMorph(f, t, true); }},
   {"WIPE <",   [](const String &f, const String &t) { wipeMorph(f, t, false); }},
+  {"WAVE >",   [](const String &f, const String &t) { waveMorph(f, t, true); }},
+  {"WAVE <",   [](const String &f, const String &t) { waveMorph(f, t, false); }},
   {"RIPPLE",   [](const String &f, const String &t) { rippleMorph(f, t); }},
   {"PISTON >", [](const String &f, const String &t) { pistons(f, t, 0); }},
   {"PISTON <", [](const String &f, const String &t) { pistons(f, t, 1); }},
@@ -5574,7 +5605,7 @@ void setup() {
   // title screen
   showText("github.com/andyhomecode/ads-b-esp32");
   showText("Andy's Bullshit Display");
-  showText(" V 8.8");
+  showText(" V 8.9");
 #if DEMO_TRANSITIONS
   demoTransitions();
 #endif
