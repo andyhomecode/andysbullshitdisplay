@@ -10,111 +10,122 @@
 // ICAO airline + aircraft-type codes -> friendly names. Offline and punchy;
 // covers what actually flies the LGA approach. Anything not here shows as
 // "Unknown" (the route API gives airports, not a friendly airline name).
-std::map<String, String> airlineLookup;
-std::map<String, String> icacoLookup;
+struct CodeName {
+  const char *code, *name;
+};
 
-void initLookups() {
-  // Populate airline lookup
-  airlineLookup["AAL"] = "American";
-  airlineLookup["DAL"] = "Delta";
-  airlineLookup["UAL"] = "United";
-  airlineLookup["JBU"] = "JetBlue";
-  airlineLookup["SWA"] = "South West";
-  airlineLookup["ACA"] = "Air Canada";
-  airlineLookup["NKS"] = "Spirit";
-  airlineLookup["FFT"] = "Frontier";
-  airlineLookup["WJA"] = "WestJet";
-  airlineLookup["POE"] = "Porter";
-  airlineLookup["BMA"] = "Bermuda Air";
-  airlineLookup["RPA"] = "Republic";
-  airlineLookup["EDV"] = "Delta";
-  airlineLookup["ENY"] = "American";
-  airlineLookup["PDT"] = "American";
-  airlineLookup["JIA"] = "American";
-  airlineLookup["SKW"] = "Delta";
-  airlineLookup["GJS"] = "United / Delta";
-  airlineLookup["ASH"] = "United";
-  airlineLookup["UCA"] = "United";
-  airlineLookup["JZA"] = "Air Canada";
-  airlineLookup["AWI"] = "United";
+static const CodeName AIRLINES[] = {
+  {"AAL", "American"},
+  {"DAL", "Delta"},
+  {"UAL", "United"},
+  {"JBU", "JetBlue"},
+  {"SWA", "South West"},
+  {"ACA", "Air Canada"},
+  {"NKS", "Spirit"},
+  {"FFT", "Frontier"},
+  {"WJA", "WestJet"},
+  {"POE", "Porter"},
+  {"BMA", "Bermuda Air"},
+  {"RPA", "Republic"},
+  {"EDV", "Delta"},
+  {"ENY", "American"},
+  {"PDT", "American"},
+  {"JIA", "American"},
+  {"SKW", "Delta"},
+  {"GJS", "United / Delta"},
+  {"ASH", "United"},
+  {"UCA", "United"},
+  {"JZA", "Air Canada"},
+  {"AWI", "United"},
+};
 
-  // what kind of birds are indigenous to Queens?
-  icacoLookup["A19N"] = "Airbus A319neo";
-  icacoLookup["A20N"] = "Airbus A320neo";
-  icacoLookup["A21N"] = "Airbus A321neo";
-  icacoLookup["A221"] = "Airbus A220-100";
-  icacoLookup["A223"] = "Airbus A220-300";
-  icacoLookup["A306"] = "Airbus A300-600";
-  icacoLookup["A310"] = "Airbus A310";
-  icacoLookup["A318"] = "Airbus A318";
-  icacoLookup["A319"] = "Airbus A319";
-  icacoLookup["A320"] = "Airbus A320";
-  icacoLookup["A321"] = "Airbus A321";
-  icacoLookup["A332"] = "Airbus A330-200";
-  icacoLookup["A333"] = "Airbus A330-300";
-  icacoLookup["A338"] = "Airbus A330-800";
-  icacoLookup["A339"] = "Airbus A330-900";
-  icacoLookup["A343"] = "Airbus A340-300";
-  icacoLookup["A346"] = "Airbus A340-600";
-  icacoLookup["A359"] = "Airbus A350-900";
-  icacoLookup["A35K"] = "Airbus A350-1000";
-  icacoLookup["A388"] = "Airbus A380-800";
-  icacoLookup["AT43"] = "ATR 42-300";
-  icacoLookup["AT45"] = "ATR 42-500";
-  icacoLookup["AT46"] = "ATR 42-600";
-  icacoLookup["AT72"] = "ATR 72-200";
-  icacoLookup["AT75"] = "ATR 72-500";
-  icacoLookup["AT76"] = "ATR 72-600";
-  icacoLookup["B37M"] = "Boeing 737 MAX 7";
-  icacoLookup["B38M"] = "Boeing 737 MAX 8";
-  icacoLookup["B39M"] = "Boeing 737 MAX 9";
-  icacoLookup["B3XM"] = "Boeing 737 MAX 10";
-  icacoLookup["B712"] = "Boeing 717-200";
-  icacoLookup["B737"] = "Boeing 737-700";
-  icacoLookup["B738"] = "Boeing 737-800";
-  icacoLookup["B739"] = "Boeing 737-900";
-  icacoLookup["B744"] = "Boeing 747-400";
-  icacoLookup["B748"] = "Boeing 747-8";
-  icacoLookup["B752"] = "Boeing 757-200";
-  icacoLookup["B753"] = "Boeing 757-300";
-  icacoLookup["B762"] = "Boeing 767-200";
-  icacoLookup["B763"] = "Boeing 767-300";
-  icacoLookup["B764"] = "Boeing 767-400";
-  icacoLookup["B772"] = "Boeing 777-200";
-  icacoLookup["B77L"] = "Boeing 777-200LR";
-  icacoLookup["B77W"] = "Boeing 777-300ER";
-  icacoLookup["B779"] = "Boeing 777-9";
-  icacoLookup["B788"] = "Boeing 787-8";
-  icacoLookup["B789"] = "Boeing 787-9";
-  icacoLookup["B78X"] = "Boeing 787-10";
-  icacoLookup["BCS1"] = "Bombardier CS100 (A221)";
-  icacoLookup["BCS3"] = "Bombardier CS300 (A223)";
-  icacoLookup["BE20"] = "Beechcraft Super King Air 200";
-  icacoLookup["B350"] = "Beechcraft King Air 350";
-  icacoLookup["C172"] = "Cessna 172 Skyhawk";
-  icacoLookup["C182"] = "Cessna 182 Skylane";
-  icacoLookup["C208"] = "Cessna 208 Caravan";
-  icacoLookup["C525"] = "Cessna CitationJet";
-  icacoLookup["C56X"] = "Cessna Citation Excel";
-  icacoLookup["CRJ1"] = "Bombardier CRJ-100";
-  icacoLookup["CRJ2"] = "Bombardier CRJ-200";
-  icacoLookup["CRJ7"] = "Bombardier CRJ-700";
-  icacoLookup["CRJ9"] = "Bombardier CRJ-900";
-  icacoLookup["CRJX"] = "Bombardier CRJ-1000";
-  icacoLookup["DH8C"] = "De Havilland Dash 8 Q300";
-  icacoLookup["DH8D"] = "De Havilland Dash 8 Q400";
-  icacoLookup["DHC6"] = "De Havilland Twin Otter";
-  icacoLookup["E135"] = "Embraer ERJ-135";
-  icacoLookup["E145"] = "Embraer ERJ-145";
-  icacoLookup["E170"] = "Embraer E170";
-  icacoLookup["E175"] = "Embraer E175";
-  icacoLookup["E75L"] = "Embraer E175 Long Wing";
-  icacoLookup["E190"] = "Embraer E190";
-  icacoLookup["E195"] = "Embraer E195";
-  icacoLookup["E290"] = "Embraer E190-E2";
-  icacoLookup["E295"] = "Embraer E195-E2";
-  icacoLookup["GLF5"] = "Gulfstream V";
-  icacoLookup["GLF6"] = "Gulfstream G650";
-  icacoLookup["MD88"] = "Mad Dog MD-88";
-  icacoLookup["PC12"] = "Pilatus PC-12";
+// what kind of birds are indigenous to Queens?
+static const CodeName AIRCRAFT[] = {
+  {"A19N", "Airbus A319neo"},
+  {"A20N", "Airbus A320neo"},
+  {"A21N", "Airbus A321neo"},
+  {"A221", "Airbus A220-100"},
+  {"A223", "Airbus A220-300"},
+  {"A306", "Airbus A300-600"},
+  {"A310", "Airbus A310"},
+  {"A318", "Airbus A318"},
+  {"A319", "Airbus A319"},
+  {"A320", "Airbus A320"},
+  {"A321", "Airbus A321"},
+  {"A332", "Airbus A330-200"},
+  {"A333", "Airbus A330-300"},
+  {"A338", "Airbus A330-800"},
+  {"A339", "Airbus A330-900"},
+  {"A343", "Airbus A340-300"},
+  {"A346", "Airbus A340-600"},
+  {"A359", "Airbus A350-900"},
+  {"A35K", "Airbus A350-1000"},
+  {"A388", "Airbus A380-800"},
+  {"AT43", "ATR 42-300"},
+  {"AT45", "ATR 42-500"},
+  {"AT46", "ATR 42-600"},
+  {"AT72", "ATR 72-200"},
+  {"AT75", "ATR 72-500"},
+  {"AT76", "ATR 72-600"},
+  {"B37M", "Boeing 737 MAX 7"},
+  {"B38M", "Boeing 737 MAX 8"},
+  {"B39M", "Boeing 737 MAX 9"},
+  {"B3XM", "Boeing 737 MAX 10"},
+  {"B712", "Boeing 717-200"},
+  {"B737", "Boeing 737-700"},
+  {"B738", "Boeing 737-800"},
+  {"B739", "Boeing 737-900"},
+  {"B744", "Boeing 747-400"},
+  {"B748", "Boeing 747-8"},
+  {"B752", "Boeing 757-200"},
+  {"B753", "Boeing 757-300"},
+  {"B762", "Boeing 767-200"},
+  {"B763", "Boeing 767-300"},
+  {"B764", "Boeing 767-400"},
+  {"B772", "Boeing 777-200"},
+  {"B77L", "Boeing 777-200LR"},
+  {"B77W", "Boeing 777-300ER"},
+  {"B779", "Boeing 777-9"},
+  {"B788", "Boeing 787-8"},
+  {"B789", "Boeing 787-9"},
+  {"B78X", "Boeing 787-10"},
+  {"BCS1", "Bombardier CS100 (A221)"},
+  {"BCS3", "Bombardier CS300 (A223)"},
+  {"BE20", "Beechcraft Super King Air 200"},
+  {"B350", "Beechcraft King Air 350"},
+  {"C172", "Cessna 172 Skyhawk"},
+  {"C182", "Cessna 182 Skylane"},
+  {"C208", "Cessna 208 Caravan"},
+  {"C525", "Cessna CitationJet"},
+  {"C56X", "Cessna Citation Excel"},
+  {"CRJ1", "Bombardier CRJ-100"},
+  {"CRJ2", "Bombardier CRJ-200"},
+  {"CRJ7", "Bombardier CRJ-700"},
+  {"CRJ9", "Bombardier CRJ-900"},
+  {"CRJX", "Bombardier CRJ-1000"},
+  {"DH8C", "De Havilland Dash 8 Q300"},
+  {"DH8D", "De Havilland Dash 8 Q400"},
+  {"DHC6", "De Havilland Twin Otter"},
+  {"E135", "Embraer ERJ-135"},
+  {"E145", "Embraer ERJ-145"},
+  {"E170", "Embraer E170"},
+  {"E175", "Embraer E175"},
+  {"E75L", "Embraer E175 Long Wing"},
+  {"E190", "Embraer E190"},
+  {"E195", "Embraer E195"},
+  {"E290", "Embraer E190-E2"},
+  {"E295", "Embraer E195-E2"},
+  {"GLF5", "Gulfstream V"},
+  {"GLF6", "Gulfstream G650"},
+  {"MD88", "Mad Dog MD-88"},
+  {"PC12", "Pilatus PC-12"},
+};
+
+template <size_t N>
+static const char *nameFor(const String &code, const CodeName (&table)[N]) {
+  for (const CodeName &row : table) if (code == row.code) return row.name;
+  return nullptr;
 }
+
+const char *airlineName(const String &icao)  { return nameFor(icao, AIRLINES); }
+const char *aircraftName(const String &icao) { return nameFor(icao, AIRCRAFT); }

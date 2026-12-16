@@ -112,8 +112,8 @@ static bool airportIsLGA(JsonObjectConst ap) {
 // a transport error, routeChecked is left false so the next pass retries.
 static void lookupRoute(Plane &p) {
   if (p.callsign.length() >= 3) {
-    String icao3 = p.callsign.substring(0, 3);
-    if (airlineLookup.count(icao3)) p.airline = airlineLookup[icao3];
+    const char *name = airlineName(p.callsign.substring(0, 3));
+    if (name) p.airline = name;
   }
   if (p.airline.isEmpty()) p.airline = "Unknown";
 
@@ -192,8 +192,8 @@ static bool showPlane(long) {
 
   showFadeFrame(p.airline.length() ? p.airline : "Unknown");
 
-  if (icacoLookup.count(p.typeCode))
-    showFadeFrame(icacoLookup[p.typeCode]);
+  if (const char *type = aircraftName(p.typeCode))
+    showFadeFrame(type);
   else if (p.typeCode.length())
     showFadeFrame(p.typeCode);
 

@@ -44,7 +44,6 @@
 #include "countdowns/countdowns.h"
 #include "display/display.h"
 #include "display/transitions.h"
-#include "feeds/aircraft_names.h"
 #include "feeds/schedule.h"
 #include "net/wifi_setup.h"
 #include "util/time_utils.h"
@@ -59,8 +58,6 @@
 void setup() {
   Serial.begin(9600);
   Serial.println("Board started");
-
-  initLookups();  // airline + aircraft-type code tables for the ADS-B block
 
   pinMode(SWITCH_PIN, INPUT_PULLUP);  // enable the setup vs run switch
 

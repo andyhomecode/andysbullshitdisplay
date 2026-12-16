@@ -14,7 +14,6 @@
 #include <sys/stat.h>
 #include <vector>
 #include "display/display.h"
-#include "feeds/aircraft_names.h"
 #include "feeds/feed.h"
 #include "feeds/schedule.h"
 #include "host.h"
@@ -100,7 +99,6 @@ int main(int argc, char **argv) {
   }
 
   hostSetEpoch(epoch);
-  initLookups();
   displayBegin();
 
   int status = 0;
