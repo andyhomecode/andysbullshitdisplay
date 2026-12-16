@@ -14,8 +14,8 @@ Waaaay too much info to be useful on a 8-character display, but why not.
 
 Every cycle, when there's something to say:
 
-- **Countdowns**: Michele's retirement and Nate's GTA VI. Two worked examples to copy or turn off. On the big day, one
-  can take over the whole display.
+- **Countdowns**: New Year's, Michele's retirement and Nate's GTA VI. Copy them or turn them off. On the big day, one can
+  take over the whole display, and only stops for alerts.
 - **Alerts**: urgent ntfy messages, NWS weather alerts, NYC emergency alerts, big quakes near Tokyo,
   planes nearby squawking an emergency, and an aurora that could reach this far south. The tag
   blinks; the text holds still so you can read it.
@@ -178,7 +178,7 @@ countdowns. Set `HOME_LAT`, `HOME_LON` and `HOME_TZ` first; a lot follows from t
   flash it again, and it'll ask.
 
 A few feeds are about one particular place and need a new API, not a new setting: the trains, buses, NYC
-emergency alerts, 311 and NY power. If you're somewhere else, set their weight to 0 (or take them out of `ALWAYS`) and
+emergency alerts, 311 and NY power. If you're somewhere else, set their weight to 0 (or take them out of `ALERTS`) and
 write your own. It's one file; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Trying it without the hardware

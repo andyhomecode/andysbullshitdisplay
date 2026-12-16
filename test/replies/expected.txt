@@ -4,6 +4,9 @@ ntfy urgent
 nws alert
     1.2s  |-=NWS=- |  (blinking)
     4.1s  |Flood Watch|
+oem alert
+    1.2s  |OEM GEO |  (blinking)
+    5.1s  |Made Up Flooding|
 quake
     1.3s  | QUAKE  |
     4.5s  |M5.2 71 KM NE|
@@ -154,3 +157,98 @@ gta
     3.0s  | GTA VI |  (blinking)
     0.2s  |▒▒▒▒▒▒▒▒|
     0.2s  |        |
+new year
+    1.8s  |NEW YEAR|
+    2.5s  | 5 DAYS |
+new year
+    1.8s  |NEW YEAR|
+    2.5s  | 13 HRS |
+new year
+    0.6s  | HAPPY  |
+    0.9s  |NEW YEAR|
+    2.4s  |  2027  |
+new year
+    3.6s  |NO new year|
+--- takeovers, with every alert there is in between
+cycle
+    0.5s  |  2026  |
+    0.2s  |▒▒▒▒▒▒▒▒|
+    0.2s  |  2026  |
+    0.3s  |  2026  |
+    0.9s  |NEW YEAR|
+    5.8s  | 3 HRS  IS THE CHAMPAGNE COLD YET        |
+    1.2s  |-=NWS=- |  (blinking)
+    4.1s  |Flood Watch|
+    1.2s  |OEM GEO |  (blinking)
+    5.1s  |Made Up Flooding|
+    1.2s  |SQK 7700|  (blinking)
+    9.9s  |EMERGENCY UAL 123 B738 45 MI NE 12000 FT|
+cycle
+    0.6s  |NEW YEAR|
+    1.0s  |   59   |
+    1.0s  |   58   |
+    1.0s  |   57   |
+    1.0s  |   56   |
+    1.0s  |   55   |
+    1.0s  |   54   |
+    1.0s  |   53   |
+    1.0s  |   52   |
+    1.0s  |   51   |
+    1.0s  |   50   |
+    1.0s  |   49   |
+    1.0s  |   48   |
+    1.0s  |   47   |
+    1.0s  |   46   |
+    1.0s  |   45   |
+    1.0s  |   44   |
+    1.0s  |   43   |
+    1.0s  |   42   |
+    2.0s  |NEW YEAR|
+    1.0s  |   39   |
+    1.0s  |   38   |
+    1.0s  |   37   |
+    1.0s  |   36   |
+    1.0s  |   35   |
+    1.0s  |   34   |
+    1.0s  |   33   |
+    1.0s  |   32   |
+    1.0s  |   31   |
+    1.0s  |   30   |
+    1.0s  |   29   |
+    1.0s  |   28   |
+    1.0s  |   27   |
+    1.0s  |   26   |
+    1.0s  |   25   |
+    1.0s  |   24   |
+    1.0s  |   23   |
+    1.0s  |   22   |
+    1.0s  |NEW YEAR|
+    1.0s  |   20   |
+    1.0s  |   19   |
+    1.0s  |   18   |
+    1.0s  |   17   |
+    1.0s  |   16   |
+    1.0s  |   15   |
+    1.0s  |   14   |
+    1.0s  |   13   |
+    1.0s  |   12   |
+    1.0s  |   11   |
+    1.0s  |  TEN   |
+    1.0s  |  NINE  |
+    1.0s  | EIGHT  |
+    1.0s  | SEVEN  |
+    1.0s  |  SIX   |
+    1.0s  |  FIVE  |
+    1.0s  |  FOUR  |
+    1.0s  | THREE  |
+    1.0s  |  TWO   |
+    1.1s  |  ONE   |
+    0.6s  | HAPPY  |
+    0.9s  |NEW YEAR|
+    2.4s  |  2027  |
+    1.2s  |-=NWS=- |  (blinking)
+    4.1s  |Flood Watch|
+    1.2s  |OEM GEO |  (blinking)
+    5.1s  |Made Up Flooding|
+    1.2s  |SQK 7700|  (blinking)
+    9.9s  |EMERGENCY UAL 123 B738 45 MI NE 12000 FT|

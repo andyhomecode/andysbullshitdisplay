@@ -1,0 +1,3 @@
+GET http://example.com/oem-en.xml
+200
+<alert><senderName>NYCEM [English]</senderName><event>Made Up Flooding</event><headline>Notify NYC - Made Up Flooding (NYC)</headline><severity>Severe</severity><urgency>Immediate</urgency><certainty>Observed</certainty><category>Geo</category></alert>

@@ -15,5 +15,6 @@ struct Settings {
   float   uvMin          = UV_SHOW_MIN;
   bool    showRetirement = SHOW_RETIREMENT;
   bool    showGta        = SHOW_GTA;
+  bool    showNewYear    = SHOW_NEW_YEAR;
 };
 extern Settings settings;

@@ -88,13 +88,15 @@ static void test_frames() {
   TEST_ASSERT_EQUAL(glyphFor('P') | ALPHANUM_SEG_DP, glyphFor(foldDots("N.P.")[1]));
 }
 
+static void showNothing(long) {}
+
 static void test_countdown_phases() {
   setenv("TZ", "EST5EDT,M3.2.0,M11.1.0", 1);
   tzset();
   static bool on = true;
   static const Phase PHASES[] = {
-    {{2026, 11, 18, 15, 0}, 10, false, nullptr},
-    {{2026, 11, 19,  0, 1},  1, true,  nullptr},
+    {{2026, 11, 18, 15, 0}, 10, false, showNothing},
+    {{2026, 11, 19,  0, 1},  1, true,  showNothing},
   };
   const Countdown c = {"test", &on, PHASES, 2};
   TEST_ASSERT_TRUE(currentPhase(c, isoToEpoch("2026-11-18T14:59:59-05:00")) == &PHASES[0]);
@@ -104,6 +106,27 @@ static void test_countdown_phases() {
   TEST_ASSERT_TRUE(currentPhase(c, 1000) == nullptr);  // no NTP yet
   on = false;
   TEST_ASSERT_TRUE(currentPhase(c, isoToEpoch("2026-11-18T12:00:00-05:00")) == nullptr);
+}
+
+// Which of its phases New Year is in; -1 for none.
+static int newYearPhase(const char *iso) {
+  const Phase *p = currentPhase(newYearCountdown, isoToEpoch(iso));
+  return p ? p - newYearCountdown.phases : -1;
+}
+
+static void test_new_year() {
+  setenv("TZ", "EST5EDT,M3.2.0,M11.1.0", 1);
+  tzset();
+  TEST_ASSERT_EQUAL(-1, newYearPhase("2026-12-25T23:59:59-05:00"));
+  TEST_ASSERT_EQUAL(3, newYearPhase("2026-12-26T00:00:00-05:00"));
+  TEST_ASSERT_EQUAL(4, newYearPhase("2026-12-31T00:00:00-05:00"));
+  TEST_ASSERT_EQUAL(5, newYearPhase("2026-12-31T20:00:00-05:00"));
+  TEST_ASSERT_EQUAL(6, newYearPhase("2026-12-31T23:57:00-05:00"));
+  TEST_ASSERT_EQUAL(6, newYearPhase("2026-12-31T23:59:59-05:00"));
+  TEST_ASSERT_EQUAL(0, newYearPhase("2027-01-01T00:00:00-05:00"));
+  TEST_ASSERT_EQUAL(1, newYearPhase("2027-01-01T01:00:00-05:00"));
+  TEST_ASSERT_EQUAL(-1, newYearPhase("2027-01-02T00:00:00-05:00"));
+  TEST_ASSERT_EQUAL(6, newYearPhase("2028-12-31T23:58:00-05:00"));  // leap year, and still going
 }
 
 int main() {
@@ -118,5 +141,6 @@ int main() {
   RUN_TEST(test_geo);
   RUN_TEST(test_frames);
   RUN_TEST(test_countdown_phases);
+  RUN_TEST(test_new_year);
   return UNITY_END();
 }

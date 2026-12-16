@@ -9,19 +9,23 @@
 static const Countdown *const COUNTDOWNS[] = {
   &retirementCountdown,
   &gtaCountdown,
+  &newYearCountdown,
 };
 
-// Shown every cycle, in this order, whenever they have something: urgent
-// alerts, then the rest. They always fetch, each on its own clock.
-static const Feed *const ALWAYS[] = {
-  // urgent alerts
+// Urgent: shown every cycle, in this order, whenever they have something --
+// even when a countdown has taken over the display. They always fetch, each on
+// its own clock.
+static const Feed *const ALERTS[] = {
   &ntfyUrgentFeed,
   &nwsAlertFeed,
   &oemAlertFeed,
   &quakeFeed,
   &squawkFeed,
   &auroraFeed,
-  // and the rest
+};
+
+// Shown every cycle too, after the alerts, but not during a takeover.
+static const Feed *const ALWAYS[] = {
   &ntfyFeed,
   &planeFeed,
   &sonosFeed,
@@ -121,6 +125,23 @@ static int pickFeeds(const Feed *out[COUNT(RANDOM_FEEDS)]) {
   return picked;
 }
 
+template <size_t N>
+static void fetchDue(const Feed *const (&feeds)[N], RefetchTimer (&timers)[N]) {
+  for (size_t i = 0; i < N; i++) {
+    if (feeds[i]->fetch && timers[i].due(feeds[i]->refetchMs)) feeds[i]->fetch();
+  }
+}
+
+template <size_t N>
+static void showAll(const Feed *const (&feeds)[N], long nowEpoch) {
+  for (const Feed *f : feeds) if (hasData(*f)) f->show(nowEpoch);
+}
+
+static void fetchAlerts() {
+  static RefetchTimer timers[COUNT(ALERTS)];
+  fetchDue(ALERTS, timers);
+}
+
 //        _______________
 //   _____|_[]_[]_[]_[]__|__
 //  |_ East Broadway  <-> F  |
@@ -128,7 +149,7 @@ static int pickFeeds(const Feed *out[COUNT(RANDOM_FEEDS)]) {
 //     O-O               O-O
 //
 // The plan, each pass:
-// - if a countdown's big day is here, that's the whole show
+// - if a countdown's big day is here, that and any alerts are the whole show
 // - fetch the always-on feeds that are due
 // - pick this cycle's random feeds, fetching only those (see pickFeeds())
 // - draw everything from the caches
@@ -137,17 +158,19 @@ void runCycle() {
     const Phase *phase = currentPhase(*c, (long)time(nullptr));
     if (phase && phase->takeover) {
       phase->show(localMinutes((long)time(nullptr)));
+      progReset();
+      fetchAlerts();
+      progFinish();
+      showAll(ALERTS, (long)time(nullptr));
       return;
     }
   }
 
   progReset();  // start a fresh loading clock for whatever fetches fire below
 
+  fetchAlerts();
   static RefetchTimer timers[COUNT(ALWAYS)];
-  for (size_t i = 0; i < COUNT(ALWAYS); i++) {
-    const Feed &f = *ALWAYS[i];
-    if (f.fetch && timers[i].due(f.refetchMs)) f.fetch();
-  }
+  fetchDue(ALWAYS, timers);
   const Feed *picks[COUNT(RANDOM_FEEDS)];
   int numPicks = pickFeeds(picks);
 
@@ -161,7 +184,8 @@ void runCycle() {
     const Phase *phase = currentPhase(*c, nowEpoch);
     if (phase && random(phase->oneIn) == 0) phase->show(localMinutes(nowEpoch));
   }
-  for (const Feed *f : ALWAYS) if (hasData(*f)) f->show(nowEpoch);
+  showAll(ALERTS, nowEpoch);
+  showAll(ALWAYS, nowEpoch);
   for (int i = 0; i < numPicks; i++) picks[i]->show(nowEpoch);
 }
 
@@ -169,6 +193,8 @@ void runCycle() {
 static const Countdown *countdownAt(size_t i) { return i < COUNT(COUNTDOWNS) ? COUNTDOWNS[i] : nullptr; }
 static const Feed *feedAt(size_t i) {
   i -= COUNT(COUNTDOWNS);
+  if (i < COUNT(ALERTS)) return ALERTS[i];
+  i -= COUNT(ALERTS);
   if (i < COUNT(ALWAYS)) return ALWAYS[i];
   i -= COUNT(ALWAYS);
   return i < COUNT(RANDOM_FEEDS) ? RANDOM_FEEDS[i].feed : nullptr;
@@ -205,6 +231,10 @@ void demoFeeds() {
 
 void demoCountdowns() {
   for (const Countdown *c : COUNTDOWNS) {
-    for (size_t i = 0; i < c->numPhases; i++) c->phases[i].show(localMinutes(c->phases[i].until) - 1);
+    if (!*c->enabled) continue;
+    for (size_t i = 0; i < c->numPhases; i++) {
+      const Phase &p = c->phases[i];
+      if (p.show) p.show(phaseEnd(p, localMinutes((long)time(nullptr))) - 1);
+    }
   }
 }

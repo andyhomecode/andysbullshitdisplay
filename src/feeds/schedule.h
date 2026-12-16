@@ -12,4 +12,4 @@ const char *nameAt(size_t i);
 void playAt(size_t i);
 
 void demoFeeds();       // the ones named in DEMO_FEEDS
-void demoCountdowns();  // every phase of every countdown, as of its last minute
+void demoCountdowns();  // every phase of every countdown that's on, as of its last minute

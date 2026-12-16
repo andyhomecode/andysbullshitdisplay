@@ -2,6 +2,12 @@
 
 The version number is `VERSION` in `src/config.h`.
 
+## 10.2 - Dec 16, 2026
+
+- New Year's, every year: days left from Dec 26, the whole display from 8pm on the 31st, a live count to midnight, fireworks, and HAPPY NEW YEAR until 1am.
+- Urgent alerts now take turns with any countdown that's taken over the display.
+- `tools/preview cycle` plays one whole pass.
+
 ## 10.1 - Dec 16, 2026
 
 - No more setup switch. When it can't join your Wi-Fi it opens `BULLSHIT`, its own network, with the setup page; it keeps trying yours too.

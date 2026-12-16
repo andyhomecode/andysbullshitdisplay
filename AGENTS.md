@@ -11,6 +11,7 @@ pio run -t upload              # build and flash (/dev/ttyACM0)
 tools/preview --list           # feed names
 tools/preview "wx now" dsn     # fetch for real, print the frames; no board needed
 tools/preview --log --big dsn  # ...with the log, and the segments drawn out
+tools/preview cycle            # one whole pass: countdowns, alerts, and the rest
 pio test -e preview            # unit tests
 test/replay.sh                 # every tricky feed against saved replies; --update if you meant to change them
 ```
@@ -29,7 +30,7 @@ animation looks good; ask them.
 | `src/settings.h` | `settings`: the subset that can change at run time. Read these here, not from `config.h` |
 | `src/main.cpp` | `setup()` and `loop()` |
 | `src/feeds/feed.h` | `struct Feed`, every feed's `extern`, and the includes a feed needs |
-| `src/feeds/schedule.cpp` | The tables: `COUNTDOWNS`, `ALWAYS` (every cycle, in order) and `RANDOM_FEEDS` (picked by weight) |
+| `src/feeds/schedule.cpp` | The tables: `COUNTDOWNS`, `ALERTS` and `ALWAYS` (every cycle, in order) and `RANDOM_FEEDS` (picked by weight) |
 | `src/feeds/*.cpp` | One file per data source |
 | `src/feeds/cap.*` | `showAlert()`, and which government alerts are worth showing |
 | `src/countdowns/` | One-off countdowns. Each is a list of phases: until when, how often, what to show, and whether it takes over |

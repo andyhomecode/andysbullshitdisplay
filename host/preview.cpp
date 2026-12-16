@@ -19,7 +19,7 @@
 #include "host.h"
 
 static const char *USAGE =
-  "Usage: preview [options] <feed>...    (or \"all\")\n"
+  "Usage: preview [options] <feed>...    (or \"all\", or \"cycle\" for one whole pass)\n"
   "\n"
   "  --list          the feeds' names\n"
   "  --play          animate in the terminal, at full speed\n"
@@ -104,6 +104,13 @@ int main(int argc, char **argv) {
   int status = 0;
   for (const String &name : names) {
     bool known = false;
+    if (name == "cycle") {
+      randomSeed(seed);
+      puts("cycle");
+      runCycle();
+      hostFinishFrame();
+      continue;
+    }
     for (size_t f = 0; const char *feed = nameAt(f); f++) {
       if (name != "all" && name != feed) continue;
       known = true;

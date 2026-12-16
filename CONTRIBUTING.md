@@ -91,7 +91,8 @@ const Countdown birthdayCountdown = {"birthday", &settings.showBirthday, PHASES,
 ```
 
 Phases run in order, each until its time, and it's over after the last one. "1 in 5" shows it one cycle in five. A takeover
-is the whole display, with no feeds and no fetches, so save it for the day.
+is the whole display, with nothing but urgent alerts between rounds, so save it for the day, and keep a round to a minute
+or so. `EVERY_YEAR` for the year brings it back every year; see `new_year.cpp`.
 
 Declare it in `countdowns.h`, give it a row in `COUNTDOWNS` in `schedule.cpp`, and add its switch to `config.h` and
 `settings.h`. Then have a look at each phase: `tools/preview --at 2027-03-14T09:00 birthday`.

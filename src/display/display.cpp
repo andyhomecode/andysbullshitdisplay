@@ -47,8 +47,13 @@ String g_frame = "        ";
 // (e.g. the dim loading clock) instead of snapping to full first.
 uint8_t g_bright = BRIGHT_FULL;
 
+static bool g_stayUp = false;
+StayUp::StayUp()  { g_stayUp = true;  setBrightnessBoth(g_bright); }
+StayUp::~StayUp() { g_stayUp = false; setBrightnessBoth(g_bright); }
+
 // Is it between nightStartHour and nightEndHour? Never, until NTP has set the clock.
 bool isNight() {
+  if (g_stayUp) return false;
 #if DEMO_NIGHT_DIM
   return true;
 #endif

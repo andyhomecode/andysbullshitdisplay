@@ -1,0 +1,6 @@
+GET https://feeds.everbridge.net/feeds/453003085617722/rss/rss.xml
+200
+<rss><channel>
+<item><title>Notificación inventada</title><link>http://example.com/oem-es.xml</link></item>
+<item><title>Notify NYC - Made Up Flooding (NYC)</title><link>http://example.com/oem-en.xml</link></item>
+</channel></rss>

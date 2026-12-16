@@ -70,3 +70,9 @@ void setBrightnessBoth(uint8_t b);
 // Ramps to a level, one step per stepMs.
 void fadeBrightnessBoth(int to, int stepMs);
 bool isNight();
+
+// No night dimming while one of these is around, for a party past midnight.
+struct StayUp {
+  StayUp();
+  ~StayUp();
+};

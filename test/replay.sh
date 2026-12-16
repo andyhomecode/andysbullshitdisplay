@@ -17,7 +17,7 @@ fi
 
 frames() {
   "$PREVIEW" --replay test/replies --sonos 192.0.2.10 \
-    "ntfy urgent" "nws alert" quake squawk aurora ntfy plane sonos \
+    "ntfy urgent" "nws alert" "oem alert" quake squawk aurora ntfy plane sonos \
     trains buses air uv well iss hurricane launch sports news tide
   echo "--- sonos: only the dining room playing, then both"
   "$PREVIEW" --replay test/replies --sonos 192.0.2.20 sonos
@@ -29,6 +29,13 @@ frames() {
   done
   echo "--- the countdowns"
   "$PREVIEW" --seed 7 --at 2026-11-19T12:00 retirement gta
+  for at in 2026-12-27T12:00 2026-12-31T10:30 2027-01-01T09:00 2027-01-02T09:00; do
+    "$PREVIEW" --seed 7 --at $at "new year"
+  done
+  echo "--- takeovers, with every alert there is in between"
+  for at in 2026-12-31T21:00 2026-12-31T23:59; do
+    "$PREVIEW" --replay test/replies --at $at cycle
+  done
 }
 
 if [ "$1" = --update ]; then
