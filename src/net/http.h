@@ -21,7 +21,7 @@
 // adsb.lol 403s any request with a blank or generic User-Agent ("User-Agent
 // too generic; include valid contact info."), and NWS asks for an identifying
 // one, so every request sends a real UA with contact info.
-#define USER_AGENT      "ads-b-esp32/5.8 (+https://github.com/andyhomecode/ads-b-esp32)"
+#define USER_AGENT      "ads-b-esp32/" VERSION " (+https://github.com/andyhomecode/ads-b-esp32)"
 
 // What to ask for. The first two are usually all it takes.
 struct HttpRequest {
