@@ -7,13 +7,9 @@
 //  \____| |_/_/   \_\   \_/  |___|
 //
 // Nate's countdown to GTA VI, from midnight local on release day. The
-// countdown shows one cycle in GTA_ODDS, right after the retirement
-// countdown; the day before and the day itself show every cycle. Nothing
-// after that.
-#define GTA_RELEASE_YEAR  2026
-#define GTA_RELEASE_MONTH 11
-#define GTA_RELEASE_DAY   19
-#define GTA_ODDS 10
+// countdown shows one cycle in ten; the day before and the day itself show
+// every cycle. Nothing after that.
+static const LocalTime GTA_RELEASE = {2026, 11, 19, 0, 0};
 
 const String GTA_NATE = "  NATE  ", GTA_VI = " GTA VI ";  // centered
 
@@ -38,7 +34,8 @@ static void gtaBlinkOut(int blinkMs) {
 
 // NATE; GTA VI ripples in and pulses; "DAYS 23" lands and shakes, "+ 14 HRS"
 // lands between arrows both ways, and GTA VI comes back to blink.
-static void showGtaCountdown(long minLeft) {
+static void showGtaCountdown(long now) {
+  long minLeft = localMinutes(GTA_RELEASE) - now;
   String days = "DAYS " + String(minLeft / 1440);
   String hrs  = center8("+ " + String(minLeft % 1440 / 60) + " HRS");
 
@@ -65,7 +62,7 @@ static void showGtaCountdown(long minLeft) {
 
 // NATE; GTA VI shutters in and pulses; TOMORROW glitches in slowly, takes
 // arrows both ways and blinks; GTA VI pulses again and blinks out.
-static void showGtaTomorrow() {
+static void showGtaTomorrow(long) {
   gtaNate();
   shutterMorph(g_frame, GTA_VI, true, 80);
   g_frame = GTA_VI;
@@ -91,7 +88,7 @@ static void showGtaTomorrow() {
 // and pulses, and pulses, and pulses.
 const char *const GTA_HERE_FRAMES[] = {"IT IS", "FINALLY", "HERE"};
 
-static void showGtaLaunchDay() {
+static void showGtaLaunchDay(long) {
   gtaNate();
   for (const char *f : GTA_HERE_FRAMES) {
     landRandomly(center8(f));
@@ -106,27 +103,9 @@ static void showGtaLaunchDay() {
   gtaBlinkOut(3000);
 }
 
-// Picks by local calendar day. Needs a real clock.
-static bool showGta(long nowEpoch) {
-  if (nowEpoch < CLOCK_VALID) return false;
-  time_t t = (time_t)nowEpoch;
-  struct tm tmNow;
-  localtime_r(&t, &tmNow);
-  long today = daysFromCivil(tmNow.tm_year + 1900, tmNow.tm_mon + 1, tmNow.tm_mday);
-  long release = daysFromCivil(GTA_RELEASE_YEAR, GTA_RELEASE_MONTH, GTA_RELEASE_DAY);
-  if (today > release) return false;
-  if (today == release)          showGtaLaunchDay();
-  else if (today == release - 1) showGtaTomorrow();
-  else if (random(GTA_ODDS) == 0)
-    showGtaCountdown((release - today) * 1440L - tmNow.tm_hour * 60 - tmNow.tm_min);
-  else return false;
-  return true;
-}
-
-void demoGta() {
-  showGtaCountdown(23 * 1440L + 14 * 60);  // "DAYS 23", "+ 14 HRS"
-  showGtaTomorrow();
-  showGtaLaunchDay();
-}
-
-const Feed gtaFeed = {"gta", showGta, [] { return settings.showGta; }, nullptr, 0};
+static const Phase PHASES[] = {
+  {{2026, 11, 18, 0, 0}, 10, false, showGtaCountdown},
+  {{2026, 11, 19, 0, 0},  1, false, showGtaTomorrow},
+  {{2026, 11, 20, 0, 0},  1, false, showGtaLaunchDay},
+};
+const Countdown gtaCountdown = {"gta", &settings.showGta, PHASES, 3};

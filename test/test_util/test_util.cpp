@@ -1,5 +1,6 @@
 // The helpers everything else leans on. Run with: pio test -e preview
 #include <unity.h>
+#include "countdowns/countdowns.h"
 #include "display/display.h"
 #include "util/geo.h"
 #include "util/text_utils.h"
@@ -87,6 +88,24 @@ static void test_frames() {
   TEST_ASSERT_EQUAL(glyphFor('P') | ALPHANUM_SEG_DP, glyphFor(foldDots("N.P.")[1]));
 }
 
+static void test_countdown_phases() {
+  setenv("TZ", "EST5EDT,M3.2.0,M11.1.0", 1);
+  tzset();
+  static bool on = true;
+  static const Phase PHASES[] = {
+    {{2026, 11, 18, 15, 0}, 10, false, nullptr},
+    {{2026, 11, 19,  0, 1},  1, true,  nullptr},
+  };
+  const Countdown c = {"test", &on, PHASES, 2};
+  TEST_ASSERT_TRUE(currentPhase(c, isoToEpoch("2026-11-18T14:59:59-05:00")) == &PHASES[0]);
+  TEST_ASSERT_TRUE(currentPhase(c, isoToEpoch("2026-11-18T15:00:00-05:00")) == &PHASES[1]);
+  TEST_ASSERT_TRUE(currentPhase(c, isoToEpoch("2026-11-19T00:00:59-05:00")) == &PHASES[1]);
+  TEST_ASSERT_TRUE(currentPhase(c, isoToEpoch("2026-11-19T00:01:00-05:00")) == nullptr);
+  TEST_ASSERT_TRUE(currentPhase(c, 1000) == nullptr);  // no NTP yet
+  on = false;
+  TEST_ASSERT_TRUE(currentPhase(c, isoToEpoch("2026-11-18T12:00:00-05:00")) == nullptr);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_days_from_civil);
@@ -98,5 +117,6 @@ int main() {
   RUN_TEST(test_url_param);
   RUN_TEST(test_geo);
   RUN_TEST(test_frames);
+  RUN_TEST(test_countdown_phases);
   return UNITY_END();
 }

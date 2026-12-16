@@ -4,12 +4,16 @@
 
 #define COUNT(a) (sizeof(a) / sizeof(a[0]))
 
-// Shown every cycle, in this order, whenever they have something: the
-// countdowns, then urgent alerts, then the rest. They always fetch, each on
-// its own clock.
+// These go first, in this order, while they last. How often each shows, and
+// whether it takes over the display, is up to the phase it's in.
+static const Countdown *const COUNTDOWNS[] = {
+  &retirementCountdown,
+  &gtaCountdown,
+};
+
+// Shown every cycle, in this order, whenever they have something: urgent
+// alerts, then the rest. They always fetch, each on its own clock.
 static const Feed *const ALWAYS[] = {
-  &retirementFeed,
-  &gtaFeed,
   // urgent alerts
   &ntfyUrgentFeed,
   &nwsAlertFeed,
@@ -124,10 +128,19 @@ static int pickFeeds(const Feed *out[COUNT(RANDOM_FEEDS)]) {
 //     O-O               O-O
 //
 // The plan, each pass:
+// - if a countdown's big day is here, that's the whole show
 // - fetch the always-on feeds that are due
 // - pick this cycle's random feeds, fetching only those (see pickFeeds())
 // - draw everything from the caches
 void runCycle() {
+  for (const Countdown *c : COUNTDOWNS) {
+    const Phase *phase = currentPhase(*c, (long)time(nullptr));
+    if (phase && phase->takeover) {
+      phase->show(localMinutes((long)time(nullptr)));
+      return;
+    }
+  }
+
   progReset();  // start a fresh loading clock for whatever fetches fire below
 
   static RefetchTimer timers[COUNT(ALWAYS)];
@@ -144,26 +157,54 @@ void runCycle() {
   long nowEpoch = (long)time(nullptr);
   if (nowEpoch < CLOCK_VALID) nowEpoch = trainsClock();
 
+  for (const Countdown *c : COUNTDOWNS) {
+    const Phase *phase = currentPhase(*c, nowEpoch);
+    if (phase && random(phase->oneIn) == 0) phase->show(localMinutes(nowEpoch));
+  }
   for (const Feed *f : ALWAYS) if (hasData(*f)) f->show(nowEpoch);
   for (int i = 0; i < numPicks; i++) picks[i]->show(nowEpoch);
 }
 
-const Feed *feedAt(size_t i) {
+// The tables laid end to end: `i` is a countdown or a feed, or neither past the end.
+static const Countdown *countdownAt(size_t i) { return i < COUNT(COUNTDOWNS) ? COUNTDOWNS[i] : nullptr; }
+static const Feed *feedAt(size_t i) {
+  i -= COUNT(COUNTDOWNS);
   if (i < COUNT(ALWAYS)) return ALWAYS[i];
   i -= COUNT(ALWAYS);
   return i < COUNT(RANDOM_FEEDS) ? RANDOM_FEEDS[i].feed : nullptr;
 }
 
-void playFeed(const Feed &f) {
-  progReset();
-  if (f.fetch) f.fetch();
-  progFinish();
-  if (!hasData(f) || !f.show((long)time(nullptr))) showFadeFrame(String("NO ") + f.name, 2000);
+const char *nameAt(size_t i) {
+  if (const Countdown *c = countdownAt(i)) return c->name;
+  const Feed *f = feedAt(i);
+  return f ? f->name : nullptr;
+}
+
+void playAt(size_t i) {
+  long now = (long)time(nullptr);
+  bool shown = false;
+  if (const Countdown *c = countdownAt(i)) {
+    const Phase *phase = currentPhase(*c, now);
+    if (phase) phase->show(localMinutes(now));
+    shown = phase;
+  } else if (const Feed *f = feedAt(i)) {
+    progReset();
+    if (f->fetch) f->fetch();
+    progFinish();
+    shown = hasData(*f) && f->show((long)time(nullptr));
+  }
+  if (!shown) showFadeFrame(String("NO ") + nameAt(i), 2000);
 }
 
 void demoFeeds() {
   String wanted = "," DEMO_FEEDS ",";
-  for (size_t i = 0; const Feed *f = feedAt(i); i++) {
-    if (wanted == ",all," || wanted.indexOf(String(",") + f->name + ",") >= 0) playFeed(*f);
+  for (size_t i = 0; const char *name = nameAt(i); i++) {
+    if (wanted == ",all," || wanted.indexOf(String(",") + name + ",") >= 0) playAt(i);
+  }
+}
+
+void demoCountdowns() {
+  for (const Countdown *c : COUNTDOWNS) {
+    for (size_t i = 0; i < c->numPhases; i++) c->phases[i].show(localMinutes(c->phases[i].until) - 1);
   }
 }

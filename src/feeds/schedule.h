@@ -4,11 +4,12 @@
 // One pass of the display: fetch what's due, then show it all.
 void runCycle();
 
-// Every feed, in the order of the tables in schedule.cpp. nullptr past the end.
-const Feed *feedAt(size_t i);
+// The name of every countdown and feed, in the order of the tables in
+// schedule.cpp. nullptr past the end.
+const char *nameAt(size_t i);
 
-// Fetches and shows one feed, due or not. "NO <name>" means it had nothing.
-void playFeed(const Feed &f);
+// Shows one of them now, due or not. "NO <name>" means it had nothing.
+void playAt(size_t i);
 
-// Plays the feeds named in DEMO_FEEDS.
-void demoFeeds();
+void demoFeeds();       // the ones named in DEMO_FEEDS
+void demoCountdowns();  // every phase of every countdown, as of its last minute

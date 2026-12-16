@@ -175,7 +175,7 @@ const char *const SONOS_ROOMS[] = { "Living Room", "Dining Room" };
 #define NTFY_URGENT_S   3600L          // ...and an urgent one
 
 // --- Countdowns -------------------------------------------------------------------
-// Two worked examples, in countdowns/. Both are done for 2026; 0 turns one off.
+// Two worked examples, in countdowns/. 0 turns one off.
 #define SHOW_RETIREMENT 1
 #define SHOW_GTA        1
 
@@ -184,6 +184,5 @@ const char *const SONOS_ROOMS[] = { "Living Room", "Dining Room" };
 // off in anything you commit.
 #define DEMO_FEEDS ""           // feeds by name, once Wi-Fi's up: "voyager,dsn,311", or "all"
 #define DEMO_TRANSITIONS 0      // every transition and highlight, by name
-#define DEMO_RETIREMENT_PARTY 0 // both party modes
-#define DEMO_GTA 0              // all three GTA VI countdowns
+#define DEMO_COUNTDOWNS 0       // every phase of every countdown, parties and all
 #define DEMO_NIGHT_DIM 0        // treat every hour as night

@@ -52,7 +52,7 @@ int main(int argc, char **argv) {
     String a = argv[i];
     if (!a.startsWith("--")) { names.push_back(a); continue; }
     if (a == "--list") {
-      for (size_t f = 0; const Feed *feed = feedAt(f); f++) puts(feed->name);
+      for (size_t f = 0; const char *feed = nameAt(f); f++) puts(feed);
       return 0;
     }
     if (a == "--play") { g_hostDraw = DRAW_PLAY; continue; }
@@ -104,14 +104,14 @@ int main(int argc, char **argv) {
   int status = 0;
   for (const String &name : names) {
     bool known = false;
-    for (size_t f = 0; const Feed *feed = feedAt(f); f++) {
-      if (name != "all" && name != feed->name) continue;
+    for (size_t f = 0; const char *feed = nameAt(f); f++) {
+      if (name != "all" && name != feed) continue;
       known = true;
       hostSetEpoch(epoch);
       randomSeed(seed);
-      g_hostFeed = feed->name;
-      if (g_hostDraw != DRAW_PLAY) printf("%s\n", feed->name);
-      playFeed(*feed);
+      g_hostFeed = feed;
+      if (g_hostDraw != DRAW_PLAY) printf("%s\n", feed);
+      playAt(f);
       hostFinishFrame();
       blink(false);
     }

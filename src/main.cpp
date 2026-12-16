@@ -41,7 +41,6 @@
 #include <Wire.h>
 #include <time.h>
 #include "config.h"
-#include "countdowns/countdowns.h"
 #include "display/display.h"
 #include "display/transitions.h"
 #include "feeds/schedule.h"
@@ -71,8 +70,7 @@ void setup() {
   showText(" V " VERSION);
 
   if (DEMO_TRANSITIONS)      demoTransitions();
-  if (DEMO_RETIREMENT_PARTY) demoRetirement();
-  if (DEMO_GTA)              demoGta();
+  if (DEMO_COUNTDOWNS)       demoCountdowns();
 
   // If Setup switch is in RUN, try to connect to WiFi using stored creds
   if (digitalRead(SWITCH_PIN) == HIGH && connectToSavedWiFi()) {
@@ -125,11 +123,6 @@ void loop() {
     }
 
     if (g_wifiConnected) {
-
-      // Michele's retirement party takes over the whole display: no fetches,
-      // no feeds. NTP keeps the clock current on its own.
-      if (showRetirementTakeover()) return;
-
       // here's the meat
       runCycle();
     } else {
