@@ -1,0 +1,5 @@
+GET https://text.npr.org/
+200
+<html><body><ul>
+<li><a class="topic-title" href="/1">Scientists &amp; café owners agree: “It’s fine”</a></li>
+</ul></body></html>

@@ -148,10 +148,13 @@ void runCycle() {
   for (int i = 0; i < numPicks; i++) picks[i]->show(nowEpoch);
 }
 
-// "NO <name>" means it had nothing.
-static void demoFeed(const Feed &f) {
-  String wanted = "," DEMO_FEEDS ",";
-  if (wanted != ",all," && wanted.indexOf(String(",") + f.name + ",") < 0) return;
+const Feed *feedAt(size_t i) {
+  if (i < COUNT(ALWAYS)) return ALWAYS[i];
+  i -= COUNT(ALWAYS);
+  return i < COUNT(RANDOM_FEEDS) ? RANDOM_FEEDS[i].feed : nullptr;
+}
+
+void playFeed(const Feed &f) {
   progReset();
   if (f.fetch) f.fetch();
   progFinish();
@@ -159,6 +162,8 @@ static void demoFeed(const Feed &f) {
 }
 
 void demoFeeds() {
-  for (const Feed *f : ALWAYS) demoFeed(*f);
-  for (const WeightedFeed &w : RANDOM_FEEDS) demoFeed(*w.feed);
+  String wanted = "," DEMO_FEEDS ",";
+  for (size_t i = 0; const Feed *f = feedAt(i); i++) {
+    if (wanted == ",all," || wanted.indexOf(String(",") + f->name + ",") >= 0) playFeed(*f);
+  }
 }

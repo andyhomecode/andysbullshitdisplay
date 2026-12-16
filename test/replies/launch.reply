@@ -1,0 +1,10 @@
+GET https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=1&mode=list
+200
+{
+ "results": [
+  {
+   "name": "Falcon 9 Block 5 | Test-1",
+   "net": "2026-09-13T21:30:00Z"
+  }
+ ]
+}

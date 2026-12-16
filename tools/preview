@@ -1,0 +1,6 @@
+#!/bin/sh
+# Plays feeds on this computer instead of the display. See host/preview.cpp,
+# or run with --help.
+cd "$(dirname "$0")/.." || exit 1
+PIO=$(command -v pio || echo "$HOME/.platformio/penv/bin/pio")
+"$PIO" run -s -e preview && exec .pio/build/preview/program "$@"

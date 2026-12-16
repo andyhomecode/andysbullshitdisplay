@@ -1,0 +1,7 @@
+GET https://api.wheretheiss.at/v1/satellites/25544
+200
+{
+ "name": "iss",
+ "latitude": 41.5,
+ "longitude": -75.0
+}

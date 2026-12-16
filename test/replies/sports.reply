@@ -1,0 +1,46 @@
+GET https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/teams/ny
+200
+{
+ "team": {
+  "displayName": "New York Liberty",
+  "record": {
+   "items": []
+  },
+  "nextEvent": [
+   {
+    "date": "2026-09-12T17:00Z",
+    "competitions": [
+     {
+      "status": {
+       "type": {
+        "state": "in",
+        "shortDetail": "Q3 5:21"
+       }
+      },
+      "competitors": [
+       {
+        "homeAway": "home",
+        "team": {
+         "abbreviation": "NY"
+        },
+        "score": {
+         "displayValue": "61"
+        }
+       },
+       {
+        "homeAway": "away",
+        "team": {
+         "abbreviation": "LV"
+        },
+        "score": {
+         "displayValue": "58"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "standingSummary": "never read"
+ }
+}

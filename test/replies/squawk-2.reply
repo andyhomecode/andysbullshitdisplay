@@ -1,0 +1,20 @@
+GET https://api.adsb.lol/v2/sqk/7700
+200
+{
+ "ac": [
+  {
+   "flight": "DLH400  ",
+   "t": "B748",
+   "lat": 50.0,
+   "lon": 8.5,
+   "alt_baro": 9000
+  },
+  {
+   "flight": "UAL123  ",
+   "t": "B738",
+   "lat": 41.1,
+   "lon": -73.3,
+   "alt_baro": 12000
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+GET https://api.weather.gov/alerts/active?point=40.7168,-73.9861
+200
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "properties": {
+    "event": "Flood Watch",
+    "severity": "Severe",
+    "urgency": "Future",
+    "headline": "Made up for this test"
+   }
+  }
+ ]
+}

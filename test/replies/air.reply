@@ -1,0 +1,8 @@
+GET https://air-quality-api.open-meteo.com/v1/air-quality?latitude=40.7168&longitude=-73.9861&current=us_aqi,uv_index
+200
+{
+ "current": {
+  "us_aqi": 132,
+  "uv_index": 7.4
+ }
+}

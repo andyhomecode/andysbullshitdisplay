@@ -1,0 +1,5 @@
+GET https://api.adsb.lol/v2/sqk/7500
+200
+{
+ "ac": []
+}

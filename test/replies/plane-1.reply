@@ -1,0 +1,38 @@
+GET https://api.adsb.lol/v2/point/40.6875/-73.9845/6
+200
+{
+ "ac": [
+  {
+   "flight": "N172SP  ",
+   "category": "A1",
+   "t": "C172",
+   "lat": 40.73,
+   "lon": -73.95,
+   "alt_baro": 1500
+  },
+  {
+   "flight": "DAL2041 ",
+   "category": "A3",
+   "t": "B739",
+   "lat": 40.65,
+   "lon": -73.95,
+   "alt_baro": 4100
+  },
+  {
+   "flight": "AAL1389 ",
+   "category": "A3",
+   "t": "A321",
+   "lat": 40.7,
+   "lon": -73.92,
+   "alt_baro": 2200
+  },
+  {
+   "flight": "JBU600  ",
+   "category": "A3",
+   "t": "A320",
+   "lat": 40.72,
+   "lon": -74.02,
+   "alt_baro": 2500
+  }
+ ]
+}

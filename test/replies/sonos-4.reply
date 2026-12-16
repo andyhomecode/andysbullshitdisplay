@@ -1,0 +1,10 @@
+GET https://feeds.npr.org/500000/podcast.xml
+200
+<rss><channel><title>Made Up First from NPR</title>
+<item><title><![CDATA[Episode 3 of nothing]]></title><!-- padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read -->
+<enclosure url="http://example.com/3.mp3?awEpisodeId=ep-3"/></item>
+<item><title><![CDATA[Episode 2 of nothing]]></title><!-- padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read -->
+<enclosure url="http://example.com/2.mp3?awEpisodeId=ep-2"/></item>
+<item><title><![CDATA[Episode 1 of nothing]]></title><!-- padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read padding so the episode spans more than one read -->
+<enclosure url="http://example.com/1.mp3?awEpisodeId=ep-1"/></item>
+</channel></rss>

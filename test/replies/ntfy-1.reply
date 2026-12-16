@@ -1,0 +1,3 @@
+GET https://ntfy.sh/NTFY_TOPIC/json?poll=1&since=latest
+200
+{"event": "message", "time": 1789235700, "message": "Dinner\u2019s ready"}

@@ -1,0 +1,26 @@
+GET https://www.nhc.noaa.gov/CurrentStorms.json
+200
+{
+ "activeStorms": [
+  {
+   "id": "ep092026",
+   "name": "Pretend",
+   "classification": "HU",
+   "intensity": "120",
+   "latitudeNumeric": 18.0,
+   "longitudeNumeric": -110.0,
+   "movementDir": 280,
+   "movementSpeed": 9
+  },
+  {
+   "id": "al072026",
+   "name": "Madeup",
+   "classification": "HU",
+   "intensity": "100",
+   "latitudeNumeric": 30.5,
+   "longitudeNumeric": -72.0,
+   "movementDir": 345,
+   "movementSpeed": 14
+  }
+ ]
+}

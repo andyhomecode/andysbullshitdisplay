@@ -11,3 +11,6 @@ include/secrets.h
 
 # Scratch notes (e.g. the shift list), not part of the build.
 bpv.txt
+
+# Replies saved by tools/preview --record. Other people's words, so they stay here.
+recordings/

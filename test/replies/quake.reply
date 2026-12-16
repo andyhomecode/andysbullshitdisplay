@@ -1,0 +1,34 @@
+GET https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=35.68&longitude=139.77&maxradiuskm=300&minmagnitude=4&orderby=time&limit=5
+200
+{
+ "features": [
+  {
+   "properties": {
+    "mag": 4.1,
+    "time": 1789235400000,
+    "tsunami": 0
+   },
+   "geometry": {
+    "coordinates": [
+     140.1,
+     35.2,
+     10
+    ]
+   }
+  },
+  {
+   "properties": {
+    "mag": 5.25,
+    "time": 1789228800000,
+    "tsunami": 0
+   },
+   "geometry": {
+    "coordinates": [
+     140.4,
+     36.1,
+     50
+    ]
+   }
+  }
+ ]
+}
