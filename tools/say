@@ -1,0 +1,50 @@
+#!/bin/sh
+# Puts a message on the display, by way of ntfy.sh:
+#
+#   tools/say "Dinner's ready"
+#   tools/say -t Andy "Back at 6"       with a title, shown first
+#   tools/say -u "The bath is leaking"  urgent: blinks, and cuts in for an hour
+#   uptime | tools/say                  or pipe it in
+#
+# The topic is $NTFY_TOPIC if that's set, or else the one in include/secrets.h.
+usage() { sed -n '2,9s/^# \{0,1\}//p' "$0"; }
+
+title= priority=default
+while getopts t:uh opt; do
+  case $opt in
+    t) title=$OPTARG ;;
+    u) priority=urgent ;;
+    h) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+shift $((OPTIND - 1))
+
+if [ $# -gt 0 ]; then text=$*
+elif [ -t 0 ]; then usage >&2; exit 2
+else text=$(cat)
+fi
+# One line each: the display has only the one, and so does an HTTP header.
+text=$(printf %s "$text" | tr '\r\n\t' '   ')
+title=$(printf %s "$title" | tr '\r\n\t' '   ')
+case $text in *[!\ ]*) ;; *) echo "say: nothing to say" >&2; exit 2 ;; esac
+
+# readlink, so a link to this from somewhere on the PATH still finds it.
+secrets=~/code/andysbullshitdisplay/include/secrets.h
+topic=$NTFY_TOPIC
+if [ -z "$topic" ] && [ -f "$secrets" ]; then
+  topic=$(sed -n 's/^#define[[:space:]]*NTFY_TOPIC[[:space:]]*"\(.*\)".*/\1/p' "$secrets")
+fi
+case $topic in
+  '' | your-topic-name | *[!A-Za-z0-9_-]*)
+    echo "say: no topic. Set NTFY_TOPIC, here or in include/secrets.h" >&2; exit 1 ;;
+esac
+
+# --data-raw, because -d would take a message like "@home" for a file to send.
+curl -fsS --max-time 15 -o /dev/null -H "Title: $title" -H "Priority: $priority" \
+  --data-raw "$text" "https://ntfy.sh/$topic" || exit 1
+
+case $priority in
+  urgent) echo "Sent. It'll blink for an hour." ;;
+  *)      echo "Sent. It's up for 12 hours, or until the next one." ;;
+esac

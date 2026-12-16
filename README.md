@@ -21,6 +21,8 @@ Every cycle, when there's something to say:
   blinks; the text holds still so you can read it.
 - **ntfy messages**: the latest one sent to your [ntfy.sh](https://ntfy.sh) topic, for 12h.
   `curl -d "Dinner's ready" ntfy.sh/<topic>`, and `-H "Priority: urgent"` makes it an alert for an hour.
+  Or `tools/say "Dinner's ready"`, with `-u` for urgent. It looks for the topic in `$NTFY_TOPIC`, then in
+  `~/code/andysbullshitdisplay/include/secrets.h`.
 - **Plane on approach**: the airliner about to land at LGA — flight, airline, type, altitude, origin.
 - **Sonos**: what's playing in the living or dining room, asked of the speakers themselves.
 
