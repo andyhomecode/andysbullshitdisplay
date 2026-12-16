@@ -13,7 +13,7 @@
 //
 // Keys go in include/secrets.h, never here -- this file is on GitHub.
 
-#define VERSION "9.2"
+#define VERSION "10.0"
 
 // API keys live in include/secrets.h -- gitignored, compiled in, never on
 // GitHub (see include/secrets.h.example). Build still works without it; any

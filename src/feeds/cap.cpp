@@ -14,7 +14,7 @@
 // advisory both carried identical severity=Severe/urgency=Immediate (NYC's
 // Everbridge setup tags nearly everything that way), so severity/urgency
 // alone couldn't tell them apart -- but their CAP <category> did: Health vs.
-// Geo. See README.md's "NYC OEM alert categories" section for the full CAP
+// Geo. See "NYC OEM alert categories" in docs/data-sources.md for the full CAP
 // category table and why this is a denylist (Health only) rather than an
 // allowlist of "emergency" categories -- the same fails-open reasoning as
 // above applies: NYC's own category tagging doesn't reliably match the CAP

@@ -3,7 +3,7 @@
 
 Not part of the firmware build - a standalone exploration script for whether/how
 to add a "current NYC emergency" feed to the device, alongside the existing NWS
-alert feed (see src/main.cpp).
+alert feed (see src/feeds/nws_alert.cpp).
 
 Two independent sources, evaluated here:
 
@@ -71,7 +71,7 @@ Two independent sources, evaluated here:
        https://docs.oasis-open.org/emergency/cap/v1.2/CAP-v1.2-os.html
      Same standard NWS alerts use (api.weather.gov wraps CAP in GeoJSON; this
      feed gives raw CAP XML instead) - see [[device-external-apis]] memory /
-     the NWS alert code in src/main.cpp for the existing device-side CAP
+     the NWS alert code in src/feeds/nws_alert.cpp for the existing device-side CAP
      consumer. Valid <severity> values: Extreme, Severe, Moderate, Minor,
      Unknown. Valid <urgency> values: Immediate, Expected, Future, Past,
      Unknown. Valid <certainty> values: Observed, Likely, Possible, Unlikely,
@@ -142,7 +142,7 @@ def _cap_doc_url(item: ET.Element):
 def clean_title(title):
     """Strip OEM's "Notify NYC - <title> (NYC)" wrapper down to just the
     specific alert title, e.g. "Basement Preparedness - 9/13". This is exactly
-    what fetchOemAlert()'s oemCleanHeadline() does in src/main.cpp - the
+    what fetchOemAlert()'s oemCleanHeadline() does in src/feeds/oem_alert.cpp - the
     device shows this cleaned string, not the raw CAP headline."""
     title = title or ""
     prefix = "Notify NYC - "
@@ -164,7 +164,7 @@ def fetch_cap_alerts(limit=20, english_only=True):
     "NYCEM [Spanish]", etc, all with identical severity/urgency/event, and
     translations aren't reliably ordered relative to the English item in the
     feed) - by default only the English copy is kept, matching oemIsEnglish()
-    in src/main.cpp, which is what the device actually displays."""
+    in src/feeds/oem_alert.cpp, which is what the device actually displays."""
     resp = requests.get(CAP_RSS_URL, timeout=10)
     resp.raise_for_status()
     root = ET.fromstring(resp.content)
