@@ -166,6 +166,17 @@ Waaaay too much info to be useful on a 8-character display, but why not.
 - **Well**: `N.P. WELL`, the groundwater level at SUNY New Paltz in feet (`-22.43`), then feet over or
   under the mean for the date (`_+02.76_`; the bars are the mean, so they're on top when it's
   under), then `RECORD HIGH` / `LOW` if it is one. `DEMO_WELL` plays it at boot.
+- **Wallkill River**: height and flow at Gardiner, just upstream of New Paltz.
+- **Season**: which of Japan's 72 five-day seasons it is (`Bears settle into their dens`, `62 OF 72`).
+- **Voyager 1**: miles from Earth, and how long its signal takes to get here.
+- **NASA DSN**: a spacecraft the Deep Space Network is talking to right now, and from where.
+- **Fireball**: the last big meteor explosion — kilotons, how far from home, when.
+- **311**: a random kind of complaint from the neighbors in 10002 this month (`Rodent - Rat Sighting`, `3D AGO`).
+- **Wiki top**: yesterday's most-read Wikipedia article.
+- **Volcano**: a US volcano that's above its normal alert level, and its color code.
+- **US debt**: the total (`$40.81T`) and the latest change.
+- **NY power**: what's generating the state's electricity right now, by share.
+- **South Pole**: temperature and wind chill.
 - **Launch**: the next rocket launch anywhere — mission, rocket, `T-5h12m`.
 - **Asteroid**: the closest flyby in the next week — name, size, miss
   distance, when.
@@ -603,6 +614,18 @@ More pictures coming
 - **Well**: [USGS Water Data](https://api.waterdata.usgs.gov/docs/), site
   `USGS-414429074052001` — free, no key, 50 requests an hour. `latest-continuous` for the
   depth every 30 min, the statistics API (beta) once a day for the date's mean and extremes.
+  The Wallkill is gauge `USGS-01371500`, same API.
+- **Season**: a table in `main.cpp`; dates from [nippon.com](https://www.nippon.com/en/features/h00124/).
+- **Voyager 1**: [JPL Horizons](https://ssd-api.jpl.nasa.gov/doc/horizons.html).
+- **NASA DSN**: the XML behind [DSN Now](https://eyes.nasa.gov/dsn/dsn.html); undocumented.
+- **Fireball**: [JPL's fireball API](https://ssd-api.jpl.nasa.gov/doc/fireball.html).
+- **311**: [NYC Open Data](https://data.cityofnewyork.us/d/erm2-nwe9), a day or two behind. The
+  zip and the kinds of complaint are in `C311_URL`.
+- **Wiki top**: [Wikimedia pageviews](https://wikimedia.org/api/rest_v1/).
+- **Volcano**: [USGS HANS](https://volcanoes.usgs.gov/hans-public/).
+- **US debt**: [Treasury Fiscal Data](https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/).
+- **NY power**: [NYISO](https://www.nyiso.com/real-time-dashboard) real-time fuel mix CSV.
+- **South Pole**: Open-Meteo. All of these are free with no key.
 - **Launches**: [`ll.thespacedevs.com/2.3.0/launches/upcoming/`](https://thespacedevs.com/llapi)
   — free tier is 15 requests an hour, so it's polled hourly.
 - **Asteroids**: [`ssd-api.jpl.nasa.gov/cad.api`](https://ssd-api.jpl.nasa.gov/doc/cad.html)
@@ -685,6 +708,10 @@ This project is open-source. See the original repository for licensing details.
 Feel free to submit issues or pull requests for improvements!
 
 ## Version
+ - version 9.2
+ - Dec 16, 2026
+ - Eleven new feeds: Japan's 72 seasons, Voyager 1, NASA DSN, fireballs, 311, Wikipedia's top article, volcanoes, US debt, the Wallkill, NY power, South Pole.
+ - `DEMO_FEEDS` plays any feeds by name at boot.
  - version 9.1
  - Dec 16, 2026
  - New Paltz well feed: groundwater level, feet over or under the mean for the date, and record highs and lows.

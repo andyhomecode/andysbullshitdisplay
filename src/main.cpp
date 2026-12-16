@@ -1172,6 +1172,51 @@ bool httpGet(const char *tag, const String &url, String &out, const char *range 
 }
 
 
+// Just the first maxBytes of a page, for ones too big to hold.
+bool httpGetHead(const char *tag, const String &url, unsigned int maxBytes, String &out) {
+  HTTPClient http;
+  http.useHTTP10(true);  // a plain body, no chunk-size lines mixed in
+  http.setUserAgent(USER_AGENT);
+  http.setConnectTimeout(4000);
+  http.setTimeout(5000);
+  http.begin(url);
+  int code = http.GET();
+  if (code != HTTP_CODE_OK) {
+    Serial.printf("%s HTTP %d\n", tag, code);
+    http.end();
+    return false;
+  }
+  WiFiClient *stream = http.getStreamPtr();
+  out = "";
+  out.reserve(maxBytes);
+  unsigned long start = millis();
+  while (out.length() < maxBytes && millis() - start < 8000 &&
+         (http.connected() || stream->available())) {
+    if (!stream->available()) { delay(1); continue; }
+    out += (char)stream->read();
+  }
+  http.end();
+  return out.length() > 0;
+}
+
+// httpGet() as one step of the loading clock.
+bool fetchText(const char *tag, const String &url, String &out, const char *range = nullptr) {
+  progBegin();
+  bool ok = httpGet(tag, url, out, range);
+  progEnd(ok ? '*' : 'X');
+  return ok;
+}
+
+// fetchText(), parsed as JSON.
+bool fetchJson(const char *tag, const String &url, JsonDocument &doc) {
+  String body;
+  if (!fetchText(tag, url, body)) return false;
+  DeserializationError err = deserializeJson(doc, body);
+  if (err) Serial.printf("%s JSON %s\n", tag, err.c_str());
+  return !err;
+}
+
+
 //  _____             _
 // |_   _| __ __ _ ___(_)_ __  ___
 //   | || '__/ _` |_  / | '_ \/ __|
@@ -4445,6 +4490,665 @@ bool showAsteroid(long nowEpoch) {
 }
 
 
+//  _____ ____    _
+// |___  |___ \  | | _____
+//    / /  __) | | |/ / _ \ .
+//   / /  / __/  |   < (_) |
+//  /_/  |_____| |_|\_\___/
+//
+// Japan's traditional calendar splits the year into 72 seasons of about five
+// days, each named for what nature's up to. Dates are the modern ones (they
+// can drift a day by year), via nippon.com. No fetch.
+struct Ko {
+  uint8_t month, day;  // first day
+  const char *what;
+};
+const Ko KO[] = {  // from Jan 1; the traditional year starts at Feb 4
+  { 1,  1, "Wheat sprouts under the snow"},
+  { 1,  5, "Parsley thrives"},
+  { 1, 10, "Springs begin to thaw"},
+  { 1, 15, "Pheasants start to call"},
+  { 1, 20, "Butterburs bud"},
+  { 1, 25, "Ice thickens on the streams"},
+  { 1, 30, "Hens start laying eggs"},
+  { 2,  4, "East wind melts the ice"},
+  { 2,  9, "Bush warblers sing in the mountains"},
+  { 2, 14, "Fish come up through the ice"},
+  { 2, 19, "Rain wets the soil"},
+  { 2, 24, "Mist starts to linger"},
+  { 3,  1, "Grass sprouts, trees bud"},
+  { 3,  6, "Hibernating insects come out"},
+  { 3, 11, "First peach blossoms"},
+  { 3, 16, "Caterpillars become butterflies"},
+  { 3, 21, "Sparrows start to nest"},
+  { 3, 26, "First cherry blossoms"},
+  { 3, 31, "Distant thunder"},
+  { 4,  5, "Swallows return"},
+  { 4, 10, "Wild geese fly north"},
+  { 4, 15, "First rainbows"},
+  { 4, 20, "First reeds sprout"},
+  { 4, 25, "Last frost, rice seedlings grow"},
+  { 4, 30, "Peonies bloom"},
+  { 5,  5, "Frogs start singing"},
+  { 5, 10, "Worms surface"},
+  { 5, 15, "Bamboo shoots sprout"},
+  { 5, 21, "Silkworms feast on mulberry leaves"},
+  { 5, 26, "Safflowers bloom"},
+  { 5, 31, "Wheat ripens for harvest"},
+  { 6,  6, "Praying mantises hatch"},
+  { 6, 11, "Rotten grass becomes fireflies"},
+  { 6, 16, "Plums turn yellow"},
+  { 6, 21, "Self-heal withers"},
+  { 6, 27, "Irises bloom"},
+  { 7,  2, "Crow-dipper sprouts"},
+  { 7,  7, "Warm winds blow"},
+  { 7, 12, "First lotus blossoms"},
+  { 7, 17, "Hawks learn to fly"},
+  { 7, 23, "Paulownia trees go to seed"},
+  { 7, 29, "Earth is damp, air is humid"},
+  { 8,  3, "Great rains sometimes fall"},
+  { 8,  8, "Cool winds blow"},
+  { 8, 13, "Evening cicadas sing"},
+  { 8, 18, "Thick fog descends"},
+  { 8, 23, "Cotton flowers open"},
+  { 8, 28, "The heat starts to fade"},
+  { 9,  2, "Rice ripens"},
+  { 9,  8, "Dew glistens white on the grass"},
+  { 9, 13, "Wagtails sing"},
+  { 9, 18, "Swallows leave"},
+  { 9, 23, "Thunder goes quiet"},
+  { 9, 28, "Insects hole up underground"},
+  {10,  3, "Farmers drain the fields"},
+  {10,  8, "Wild geese return"},
+  {10, 13, "Chrysanthemums bloom"},
+  {10, 18, "Crickets chirp by the door"},
+  {10, 23, "First frost"},
+  {10, 28, "Light rains sometimes fall"},
+  {11,  2, "Maples and ivy turn yellow"},
+  {11,  7, "Camellias bloom"},
+  {11, 12, "The ground starts to freeze"},
+  {11, 17, "Daffodils bloom"},
+  {11, 22, "Rainbows hide"},
+  {11, 27, "North wind strips the leaves"},
+  {12,  2, "Tachibana leaves start to yellow"},
+  {12,  7, "Cold sets in, winter begins"},
+  {12, 12, "Bears settle into their dens"},
+  {12, 17, "Salmon swim upstream"},
+  {12, 22, "Self-heal sprouts"},
+  {12, 27, "Deer shed their antlers"},
+};
+#define NUM_KO 72
+#define KO_NEW_YEAR 7  // index of Feb 4, season 1
+
+// SEASON, what nature's doing, "62 OF 72".
+bool showKo(long nowEpoch) {
+  if (nowEpoch < 1700000000L) return false;
+  time_t now = (time_t)nowEpoch;
+  struct tm t;
+  localtime_r(&now, &t);
+  int i = 0;
+  while (i + 1 < NUM_KO && (KO[i + 1].month < t.tm_mon + 1 ||
+                            (KO[i + 1].month == t.tm_mon + 1 && KO[i + 1].day <= t.tm_mday))) i++;
+  showHeader(center8("SEASON"));
+  showFadeFrame(KO[i].what, 2000);
+  showFrame(center8(String((i - KO_NEW_YEAR + NUM_KO) % NUM_KO + 1) + " OF 72"), 2000);
+  return true;
+}
+
+
+// __     __
+// \ \   / /__  _   _  __ _  __ _  ___ _ __
+//  \ \ / / _ \| | | |/ _` |/ _` |/ _ \ '__|
+//   \ V / (_) | |_| | (_| | (_| |  __/ |
+//    \_/ \___/ \__, |\__,_|\__, |\___|_|
+//              |___/       |___/
+//
+// Voyager 1's distance from Earth and how long its signal takes to get here,
+// from JPL Horizons: free, no key, ~6 KB of text with the numbers on the line
+// after $$SOE.
+#define VOYAGER_URL "https://ssd.jpl.nasa.gov/api/horizons.api?format=text&COMMAND=%27-31%27&OBJ_DATA=%27NO%27&MAKE_EPHEM=%27YES%27&EPHEM_TYPE=%27OBSERVER%27&CENTER=%27500@399%27&STEP_SIZE=%271d%27&QUANTITIES=%2720,21%27&CSV_FORMAT=%27YES%27"
+#define VOYAGER_REFETCH_MS 21600000  // 6h -- it gains a few light-seconds a day
+
+float g_voyagerAu = 0, g_voyagerLightMin = 0;  // 0 = unknown
+
+void fetchVoyager() {
+  time_t now = time(nullptr);
+  if (now < 1700000000L) return;
+  char from[12], to[12];
+  struct tm t;
+  gmtime_r(&now, &t);
+  strftime(from, sizeof(from), "%Y-%m-%d", &t);
+  now += 86400;
+  gmtime_r(&now, &t);
+  strftime(to, sizeof(to), "%Y-%m-%d", &t);
+
+  String body;
+  if (!fetchText("VOYAGER", String(VOYAGER_URL "&START_TIME=%27") + from + "%27&STOP_TIME=%27" + to + "%27", body)) return;
+  int at = body.indexOf("$$SOE");
+  float au = 0, mins = 0;
+  // " 2026-Dec-16 00:00, , , 173.448221247231, 13.7960835,  1442.52486917,"
+  if (at < 0 || sscanf(body.c_str() + at + 5, " %*[^,],%*[^,],%*[^,],%f,%*f,%f", &au, &mins) != 2) {
+    Serial.println("VOYAGER: no numbers");
+    return;
+  }
+  g_voyagerAu       = au;
+  g_voyagerLightMin = mins;
+  Serial.printf("VOYAGER: %.2f AU, %.1f light-min\n", au, mins);
+}
+
+// VOYAGER1, "16.1B MI", "SIGNAL TAKES 24h 2m".
+bool showVoyager(long) {
+  if (g_voyagerAu <= 0) return false;
+  showHeader("VOYAGER1");
+  char buf[32];
+  snprintf(buf, sizeof(buf), "%.1fB MI", g_voyagerAu * MI_PER_AU / 1e9f);
+  showFadeFrame(buf, 3000);
+  int mins = (int)g_voyagerLightMin;
+  snprintf(buf, sizeof(buf), "SIGNAL TAKES %dh %dm", mins / 60, mins % 60);
+  showFadeFrame(buf, 1500);
+  return true;
+}
+
+
+//  ____  ____  _   _
+// |  _ \/ ___|| \ | |
+// | | | \___ \|  \| |
+// | |_| |___) | |\  |
+// |____/|____/|_| \_|
+//
+// Who NASA's Deep Space Network is talking to: the feed behind the DSN Now
+// page, ~8 KB of XML with a block per dish. Only signals marked active count.
+// Dishes are numbered by site: DSS1x/2x Goldstone, 3x/4x Canberra, 5x/6x Madrid.
+#define DSN_URL          "https://eyes.nasa.gov/dsn/data/dsn.xml"
+#define DSN_REFETCH_MS   120000  // 2 min
+#define DSN_MAX_CONTACTS 24
+
+const char *const DSN_CRAFT[][2] = {  // anything else shows as its code
+  {"ACE", "ACE"}, {"BEPI", "BepiColombo"}, {"CAPS", "CAPSTONE"},
+  {"CGO", "Carruthers Observatory"}, {"CH2O", "Chandrayaan-2"}, {"CHDR", "Chandra"},
+  {"DSCO", "DSCOVR"}, {"EM2", "Artemis II"}, {"EM3", "Artemis III"},
+  {"EMM", "Hope Mars probe"}, {"ESCB", "ESCAPADE Blue"}, {"ESCG", "ESCAPADE Gold"},
+  {"EURC", "Europa Clipper"}, {"GSSR", "Goldstone Radar"}, {"GTL", "Geotail"},
+  {"HYB2", "Hayabusa2"}, {"IMAP", "IMAP"}, {"JNO", "Juno"},
+  {"JWST", "Webb Telescope"}, {"KPLO", "Korean Moon orbiter"}, {"LRO", "Lunar Reconnaissance Orbiter"},
+  {"LUCY", "Lucy"}, {"M01O", "Mars Odyssey"}, {"M20", "Perseverance"},
+  {"MEX", "Mars Express"}, {"MMS1", "MMS 1"}, {"MMS2", "MMS 2"},
+  {"MMS3", "MMS 3"}, {"MMS4", "MMS 4"}, {"MRO", "Mars Reconnaissance Orbiter"},
+  {"MSL", "Curiosity"}, {"MVN", "MAVEN"}, {"NHPC", "New Horizons"},
+  {"ORX", "OSIRIS-APEX"}, {"PSYC", "Psyche"}, {"RST", "Roman Telescope"},
+  {"SOHO", "SOHO"}, {"SPP", "Parker Solar Probe"}, {"STA", "STEREO A"},
+  {"SWFO", "SWFO-L1"}, {"TESS", "TESS"}, {"TGO", "Trace Gas Orbiter"},
+  {"THB", "THEMIS B"}, {"THC", "THEMIS C"}, {"VGR1", "Voyager 1"},
+  {"VGR2", "Voyager 2"}, {"WIND", "Wind"}, {"XMM", "XMM-Newton"},
+};
+
+struct DsnContact {
+  String      craft;
+  const char *site;
+};
+DsnContact g_dsn[DSN_MAX_CONTACTS];
+int        g_dsnCount = 0;
+
+String dsnCraftName(const String &code) {
+  for (const auto &c : DSN_CRAFT) if (code == c[0]) return c[1];
+  return code;
+}
+
+// The value of `name="..."` in one XML tag, "" if it isn't there.
+String xmlAttr(const String &tag, const char *name) {
+  String key = String(" ") + name + "=\"";
+  int at = tag.indexOf(key);
+  if (at < 0) return "";
+  at += key.length();
+  return tag.substring(at, tag.indexOf('"', at));
+}
+
+void fetchDsn() {
+  String xml;
+  if (!fetchText("DSN", DSN_URL, xml)) return;
+  g_dsnCount = 0;
+  const char *site = "";
+  for (int at = xml.indexOf('<'); at >= 0; at = xml.indexOf('<', at + 1)) {
+    int end = xml.indexOf('>', at);
+    if (end < 0) break;
+    bool dish = xml.startsWith("<dish ", at);
+    if (!dish && !xml.startsWith("<upSignal ", at) && !xml.startsWith("<downSignal ", at)) continue;
+    String tag = xml.substring(at, end);
+    if (dish) {
+      char tens = xmlAttr(tag, "name").charAt(3);  // "DSS43"
+      site = tens <= '2' ? "GOLDSTONE" : tens <= '4' ? "CANBERRA" : "MADRID";
+      continue;
+    }
+    String code = xmlAttr(tag, "spacecraft");
+    if (xmlAttr(tag, "active") != "true" || !code.length() || code == "DSN" || code == "DSS") continue;
+    String craft = dsnCraftName(code);
+    bool dupe = false;  // a tag per band, and sometimes several dishes on one craft
+    for (int i = 0; i < g_dsnCount; i++) if (g_dsn[i].craft == craft) dupe = true;
+    if (!dupe && g_dsnCount < DSN_MAX_CONTACTS) g_dsn[g_dsnCount++] = {craft, site};
+  }
+  Serial.printf("DSN: %d contacts\n", g_dsnCount);
+}
+
+// NASA DSN, one of the spacecraft on the line, "VIA MADRID".
+bool showDsn(long) {
+  if (!g_dsnCount) return false;
+  const DsnContact &c = g_dsn[random(g_dsnCount)];
+  showHeader("NASA DSN");
+  showFadeFrame(c.craft, 2000);
+  showFadeFrame(String("VIA ") + c.site, 1500);
+  return true;
+}
+
+
+//  _____ _          _           _ _
+// |  ___(_)_ __ ___| |__   __ _| | |
+// | |_  | | '__/ _ \ '_ \ / _` | | |
+// |  _| | | | |  __/ |_) | (_| | | |
+// |_|   |_|_|  \___|_.__/ \__,_|_|_|
+//
+// The last big meteor to blow up in the atmosphere, as seen by US government
+// sensors: JPL's fireball API, free, no key, ~300 bytes.
+#define FIREBALL_URL        "https://ssd-api.jpl.nasa.gov/fireball.api?limit=1&req-loc=true"
+#define FIREBALL_REFETCH_MS 21600000  // 6h
+
+struct Fireball {
+  String date;   // "2026-10-04 03:14:45" UTC
+  float  kt = 0;  // impact energy; 0 = none known
+  float  lat = 0, lon = 0;
+};
+Fireball g_fireball;
+
+void fetchFireball() {
+  JsonDocument doc;
+  if (!fetchJson("FIREBALL", FIREBALL_URL, doc)) return;
+  // [date, energy, impact-e, lat, lat-dir, lon, lon-dir, alt, vel], all strings
+  JsonArrayConst d = doc["data"][0];
+  if (d.isNull()) return;
+  g_fireball.date = d[0] | "";
+  g_fireball.kt   = atof(d[2] | "0");
+  g_fireball.lat  = atof(d[3] | "0") * (d[4] == "S" ? -1 : 1);
+  g_fireball.lon  = atof(d[5] | "0") * (d[6] == "W" ? -1 : 1);
+  Serial.printf("FIREBALL: %s %.3f kt\n", g_fireball.date.c_str(), g_fireball.kt);
+}
+
+// FIREBALL, "0.18 KT", "9012 MI SW", "OCT 4".
+bool showFireball(long) {
+  if (g_fireball.kt <= 0) return false;
+  int y, m, d;
+  if (sscanf(g_fireball.date.c_str(), "%d-%d-%d", &y, &m, &d) != 3 || m < 1 || m > 12) return false;
+  static const char *const MONTHS[] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+                                       "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+  showHeader("FIREBALL");
+  char buf[24];
+  snprintf(buf, sizeof(buf), g_fireball.kt < 10 ? "%.2f KT" : "%.0f KT", g_fireball.kt);
+  showFrame(center8(buf), 3000);
+  snprintf(buf, sizeof(buf), "%d MI %s",
+           (int)roundf(haversineKm(HOME_LAT, HOME_LON, g_fireball.lat, g_fireball.lon) * 0.621371f),
+           compass8(bearingDeg(HOME_LAT, HOME_LON, g_fireball.lat, g_fireball.lon)));
+  showFadeFrame(buf, 2000);
+  showFrame(center8(String(MONTHS[m - 1]) + " " + d), 2000);
+  return true;
+}
+
+
+//  _____ _ _
+// |___ // / |
+//   |_ \| | |
+//  ___) | | |
+// |____/|_|_|
+//
+// What the neighbors are complaining about: 311 calls in our zip over the last
+// month, from NYC Open Data (free, no key; runs a day or two behind). Grouped
+// by kind, so loud music counts once and the odd ones get their turn. Only
+// kinds worth reading -- no leaks, boilers or people in trouble. No addresses.
+#define C311_URL "https://data.cityofnewyork.us/resource/erm2-nwe9.json?$select=complaint_type%2Cdescriptor%2Cmax%28created_date%29%20as%20last&$group=complaint_type,descriptor&$order=last%20DESC&$limit=60&$where=incident_zip%3D%2710002%27%20AND%20complaint_type%20in(" \
+  "%27Noise%27,%27Noise%20-%20Residential%27,%27Noise%20-%20Commercial%27," \
+  "%27Noise%20-%20Street%2FSidewalk%27,%27Noise%20-%20Vehicle%27,%27Noise%20-%20Park%27," \
+  "%27Noise%20-%20Helicopter%27,%27Noise%20-%20House%20of%20Worship%27,%27Rodent%27," \
+  "%27Panhandling%27,%27Urinating%20in%20Public%27,%27Drinking%27,%27Illegal%20Fireworks%27," \
+  "%27Smoking%20or%20Vaping%27,%27Graffiti%27,%27Illegal%20Parking%27,%27Abandoned%20Vehicle%27," \
+  "%27Abandoned%20Bike%27,%27Bike%2FRoller%2FSkate%27,%27Vendor%20Enforcement%27," \
+  "%27Outdoor%20Dining%27,%27Food%20Poisoning%27,%27Food%20Establishment%27,%27Lost%20Property%27," \
+  "%27Dirty%20Condition%27,%27Illegal%20Dumping%27,%27Animal%20in%20a%20Park%27," \
+  "%27Unsanitary%20Animal%20Pvt%20Property%27," \
+  "%27Special%20Projects%20Inspection%20Team%20(SPIT)%27,%27Street%20Condition%27," \
+  "%27Obstruction%27,%27Mosquitoes%27,%27Illegal%20Animal%20Kept%20as%20Pet%27," \
+  "%27Harboring%20Bees%2FWasps%27,%27Poison%20Ivy%27,%27Consumer%20Complaint%27," \
+  "%27Taxi%20Complaint%27" \
+  ")%20AND%20created_date%3E%27"
+#define C311_REFETCH_MS 10800000  // 3h
+#define C311_DAYS       30
+#define C311_MAX        60        // the $limit above
+
+struct Complaint {
+  String text;
+  long   day;  // days since 1970, local
+};
+Complaint g_311[C311_MAX];
+int       g_311Count = 0;
+
+void fetch311() {
+  time_t from = time(nullptr) - C311_DAYS * 86400L;
+  if (from < 1600000000L) return;
+  struct tm t;
+  localtime_r(&from, &t);
+  char since[16];
+  strftime(since, sizeof(since), "%Y-%m-%d", &t);
+  JsonDocument doc;
+  if (!fetchJson("311", String(C311_URL) + since + "%27", doc)) return;
+  int n = 0;
+  for (JsonObjectConst c : doc.as<JsonArrayConst>()) {
+    if (n == C311_MAX) break;
+    int y, m, d;
+    if (sscanf(c["last"] | "", "%d-%d-%d", &y, &m, &d) != 3) continue;
+    String type = asciiFold(c["complaint_type"] | ""), what = asciiFold(c["descriptor"] | "");
+    if (type.startsWith("Special Projects")) type = "";  // a city team's name, not a complaint
+    if (what == "N/A" || what == type) what = "";
+    g_311[n].text  = type + (type.length() && what.length() ? " - " : "") + what;
+    g_311[n++].day = daysFromCivil(y, m, d);
+  }
+  g_311Count = n;
+  Serial.printf("311: %d kinds\n", n);
+}
+
+// 311, a random complaint, "2D AGO".
+bool show311(long nowEpoch) {
+  if (!g_311Count) return false;
+  const Complaint &c = g_311[random(g_311Count)];
+  time_t now = (time_t)nowEpoch;
+  struct tm t;
+  localtime_r(&now, &t);
+  long ago = daysFromCivil(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday) - c.day;
+  showHeader(center8("311"));
+  showFadeFrame(c.text, 2000);
+  showFrame(center8(ago <= 0 ? String("TODAY") : String(ago) + "D AGO"), 1500);
+  return true;
+}
+
+
+// __        ___ _    _                _ _
+// \ \      / (_) | _(_)_ __   ___  __| (_) __ _
+//  \ \ /\ / /| | |/ / | '_ \ / _ \/ _` | |/ _` |
+//   \ V  V / | |   <| | |_) |  __/ (_| | | (_| |
+//    \_/\_/  |_|_|\_\_| .__/ \___|\__,_|_|\__,_|
+//                     |_|
+//
+// Yesterday's most-read English Wikipedia article, from Wikimedia's pageviews
+// API: free, no key, but 55 KB, so only the top of it is read.
+#define WIKI_URL_BASE   "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/"
+#define WIKI_REFETCH_MS 10800000  // 3h
+#define WIKI_MAX_BYTES  2500      // the top 30 or so
+
+String g_wikiTitle;
+long   g_wikiViews = 0;
+
+void fetchWiki() {
+  time_t now = time(nullptr);
+  if (now < 1700000000L) return;
+  String body;
+  for (int back = 1; back <= 2 && !body.length(); back++) {  // yesterday's can be late
+    time_t day = now - back * 86400L;
+    struct tm t;
+    gmtime_r(&day, &t);
+    char date[16];
+    strftime(date, sizeof(date), "%Y/%m/%d", &t);
+    progBegin();
+    httpGetHead("WIKI", String(WIKI_URL_BASE) + date, WIKI_MAX_BYTES, body);
+    progEnd(body.length() ? '*' : 'X');
+  }
+  // {"article":"Lee_Majors","views":385034,"rank":4}, most-read first
+  const String KEY = "\"article\":\"", VIEWS = "\",\"views\":";
+  for (int at = body.indexOf(KEY); at >= 0; at = body.indexOf(KEY, at)) {
+    at += KEY.length();
+    int end = body.indexOf(VIEWS, at);
+    if (end < 0) break;
+    String title = body.substring(at, end);
+    if (title == "Main_Page" || title.startsWith("Special:") || title.startsWith("Wikipedia:") ||
+        title.startsWith("Portal:") || title.startsWith("Deaths_in_") ||
+        title.startsWith(".")) continue;  // ".xxx" is up there every day
+    title.replace('_', ' ');
+    title.replace("\\\"", "\"");
+    g_wikiTitle = asciiFold(title);
+    g_wikiViews = atol(body.c_str() + end + VIEWS.length());
+    break;
+  }
+  Serial.printf("WIKI: %s %ld\n", g_wikiTitle.c_str(), g_wikiViews);
+}
+
+// WIKI TOP, the article, "385K HITS".
+bool showWiki(long) {
+  if (!g_wikiTitle.length()) return false;
+  showHeader("WIKI TOP");
+  showFadeFrame(g_wikiTitle, 2000);
+  showFadeFrame(String(g_wikiViews / 1000) + "K HITS", 1500);
+  return true;
+}
+
+
+// __     __    _
+// \ \   / /__ | | ___ __ _ _ __   ___
+//  \ \ / / _ \| |/ __/ _` | '_ \ / _ \ .
+//   \ V / (_) | | (_| (_| | | | | (_) |
+//    \_/ \___/|_|\___\__,_|_| |_|\___/
+//
+// US volcanoes above their normal alert level, from USGS: free, no key, ~2 KB.
+#define VOLCANO_URL        "https://volcanoes.usgs.gov/hans-public/api/volcano/getElevatedVolcanoes"
+#define VOLCANO_REFETCH_MS 3600000  // 1h
+#define VOLCANO_MAX        12
+
+struct Volcano {
+  String name, color;  // "Great Sitkin", "ORANGE"
+};
+Volcano g_volcanoes[VOLCANO_MAX];
+int     g_volcanoCount = 0;
+
+void fetchVolcanoes() {
+  JsonDocument doc;
+  if (!fetchJson("VOLCANO", VOLCANO_URL, doc)) return;
+  int n = 0;
+  for (JsonObjectConst v : doc.as<JsonArrayConst>()) {
+    if (n == VOLCANO_MAX) break;
+    g_volcanoes[n].name    = asciiFold(v["volcano_name"] | "");
+    g_volcanoes[n++].color = v["color_code"] | "";
+  }
+  g_volcanoCount = n;
+  Serial.printf("VOLCANO: %d restless\n", n);
+}
+
+// VOLCANO, a random one of them, its aviation color code.
+bool showVolcano(long) {
+  if (!g_volcanoCount) return false;
+  const Volcano &v = g_volcanoes[random(g_volcanoCount)];
+  showHeader(center8("VOLCANO"));
+  showFadeFrame(v.name, 2000);
+  showFrame(center8(v.color), 2000);
+  return true;
+}
+
+
+//  _   _ ____    ____       _     _
+// | | | / ___|  |  _ \  ___| |__ | |_
+// | | | \___ \  | | | |/ _ \ '_ \| __|
+// | |_| |___) | | |_| |  __/ |_) | |_
+//  \___/|____/  |____/ \___|_.__/ \__|
+//
+// The national debt to the penny and its change since the update before, from
+// the Treasury: free, no key, ~700 bytes, once per business day.
+#define DEBT_URL        "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page%5Bsize%5D=2&fields=record_date,tot_pub_debt_out_amt"
+#define DEBT_REFETCH_MS 21600000  // 6h
+
+double g_debt = 0, g_debtChange = 0;  // dollars; 0 = unknown
+
+void fetchDebt() {
+  JsonDocument doc;
+  if (!fetchJson("DEBT", DEBT_URL, doc)) return;
+  double now  = strtod(doc["data"][0]["tot_pub_debt_out_amt"] | "0", nullptr);  // strings
+  double then = strtod(doc["data"][1]["tot_pub_debt_out_amt"] | "0", nullptr);
+  if (now <= 0) return;
+  g_debt       = now;
+  g_debtChange = then > 0 ? now - then : 0;
+  Serial.printf("DEBT: %.0f (%+.0f)\n", g_debt, g_debtChange);
+}
+
+// US DEBT, "$40.81T", "+$5.1B".
+bool showDebt(long) {
+  if (g_debt <= 0) return false;
+  showHeader(center8("US DEBT"));
+  char buf[16];
+  snprintf(buf, sizeof(buf), "$%.2fT", g_debt / 1e12);
+  showFrame(center8(buf), 3000);
+  if (g_debtChange != 0) {
+    snprintf(buf, sizeof(buf), "%c$%.1fB", g_debtChange < 0 ? '-' : '+', fabs(g_debtChange) / 1e9);
+    showFrame(center8(buf), 3000);
+  }
+  return true;
+}
+
+
+// __        __    _ _ _    _ _ _
+// \ \      / /_ _| | | | _(_) | |
+//  \ \ /\ / / _` | | | |/ / | | |
+//   \ V  V / (_| | | |   <| | | |
+//    \_/\_/ \__,_|_|_|_|\_\_|_|_|
+//
+// The Wallkill River just upstream of New Paltz, at USGS's Gardiner gauge:
+// height and flow, from the same API as the well.
+#define WALLKILL_URL        "https://api.waterdata.usgs.gov/ogcapi/v1/collections/latest-continuous/items?f=json&properties=time,value,parameter_code&skipGeometry=true&monitoring_location_id=USGS-01371500"
+#define WALLKILL_REFETCH_MS 1800000  // 30 min
+
+float g_wallkillFt = -1, g_wallkillCfs = -1;  // -1 = no reading
+long  g_wallkillAt = 0;                       // UTC epoch
+
+void fetchWallkill() {
+  JsonDocument doc;
+  if (!fetchJson("WALLKILL", WALLKILL_URL, doc)) return;
+  for (JsonObjectConst f : doc["features"].as<JsonArrayConst>()) {
+    JsonObjectConst r = f["properties"];
+    const char *v = r["value"] | "";
+    if (!v[0]) continue;
+    if (r["parameter_code"] == "00065") {
+      g_wallkillFt = atof(v);
+      g_wallkillAt = isoToEpoch(r["time"] | "");
+    }
+    if (r["parameter_code"] == "00060") g_wallkillCfs = atof(v);
+  }
+  Serial.printf("WALLKILL: %.2f ft, %.0f cfs\n", g_wallkillFt, g_wallkillCfs);
+}
+
+bool hasWallkill() {
+  return g_wallkillFt > -1 && (long)time(nullptr) - g_wallkillAt < WELL_MAX_AGE_S;
+}
+
+// WALLKILL, "5.43 FT", "3350 CFS".
+bool showWallkill(long) {
+  if (!hasWallkill()) return false;
+  showHeader("WALLKILL");
+  char buf[16];
+  snprintf(buf, sizeof(buf), "%.2f FT", g_wallkillFt);
+  showFrame(center8(buf), 3000);
+  if (g_wallkillCfs >= 0) {
+    snprintf(buf, sizeof(buf), g_wallkillCfs < 10000 ? "%.0f CFS" : "%.0fCFS", g_wallkillCfs);
+    showFrame(center8(buf), 3000);
+  }
+  return true;
+}
+
+
+//  _   ___   __  ____
+// | \ | \ \ / / |  _ \ _____      _____ _ __
+// |  \| |\ V /  | |_) / _ \ \ /\ / / _ \ '__|
+// | |\  | | |   |  __/ (_) \ V  V /  __/ |
+// |_| \_| |_|   |_|   \___/ \_/\_/ \___|_|
+//
+// What's generating New York State's electricity right now, from the grid
+// operator: free, no key, a CSV per day with a row per fuel every 5 min. Only
+// the end of it is fetched. "Dual Fuel" plants burn gas or oil.
+#define POWER_URL_BASE   "https://mis.nyiso.com/public/csv/rtfuelmix/"  // + 20261216rtfuelmix.csv
+#define POWER_REFETCH_MS 600000  // 10 min
+
+String g_power;  // "GAS/OIL 52%  HYDRO 22%  ..."
+
+void fetchPower() {
+  time_t now = time(nullptr);
+  if (now < 1700000000L) return;
+  struct tm t;
+  localtime_r(&now, &t);
+  char day[12];
+  strftime(day, sizeof(day), "%Y%m%d", &t);
+  String csv;
+  if (!fetchText("POWER", String(POWER_URL_BASE) + day + "rtfuelmix.csv", csv, "bytes=-700")) return;
+
+  struct { const char *name; float mw; } fuel[] = {
+    {"GAS/OIL", 0}, {"NUCLEAR", 0}, {"HYDRO", 0}, {"WIND", 0}, {"OTHER", 0}};
+  // "12/16/2026 09:55:00,EST,Hydro,3653.0": keep the rows with the last one's time
+  csv.trim();
+  String stamp = csv.substring(csv.lastIndexOf('\n') + 1);
+  stamp = stamp.substring(0, stamp.indexOf(','));
+  float total = 0;
+  for (int at = csv.indexOf(stamp + ","); stamp.length() && at >= 0; at = csv.indexOf(stamp + ",", at + 1)) {
+    int c2 = csv.indexOf(',', csv.indexOf(',', at) + 1), c3 = csv.indexOf(',', c2 + 1);
+    if (c2 < 0 || c3 < 0) break;
+    String kind = csv.substring(c2 + 1, c3);
+    float  mw   = atof(csv.c_str() + c3 + 1);
+    int    k    = kind == "Dual Fuel" || kind == "Natural Gas" || kind == "Other Fossil Fuels" ? 0
+                : kind == "Nuclear" ? 1 : kind == "Hydro" ? 2 : kind == "Wind" ? 3 : 4;
+    fuel[k].mw += mw;
+    total      += mw;
+  }
+  if (total <= 0) return;
+  String line;
+  for (int n = 0; n < 5; n++) {  // biggest first
+    int top = 0;
+    for (int i = 1; i < 5; i++) if (fuel[i].mw > fuel[top].mw) top = i;
+    int pct = (int)roundf(100 * fuel[top].mw / total);
+    if (pct < 1) break;
+    if (line.length()) line += "  ";
+    line += String(fuel[top].name) + " " + pct + "%";
+    fuel[top].mw = -1;
+  }
+  g_power = line;
+  Serial.printf("POWER: %s\n", g_power.c_str());
+}
+
+// NY POWER, then each source's share, biggest first.
+bool showPower(long) {
+  if (!g_power.length()) return false;
+  showHeader("NY POWER");
+  showFadeFrame(g_power, 1500);
+  return true;
+}
+
+
+//  ____              _   _       ____       _
+// / ___|  ___  _   _| |_| |__   |  _ \ ___ | | ___
+// \___ \ / _ \| | | | __| '_ \  | |_) / _ \| |/ _ \ .
+//  ___) | (_) | |_| | |_| | | | |  __/ (_) | |  __/
+// |____/ \___/ \__,_|\__|_| |_| |_|   \___/|_|\___|
+//
+// Temperature and wind chill at the South Pole, via Open-Meteo.
+#define POLE_URL        "https://api.open-meteo.com/v1/forecast?latitude=-90&longitude=0&current=temperature_2m,apparent_temperature&temperature_unit=fahrenheit"
+#define POLE_REFETCH_MS 1800000  // 30 min
+
+float g_poleF = -1000, g_poleFeelsF = -1000;  // -1000 = no reading yet
+
+void fetchPole() {
+  JsonDocument doc;
+  if (!fetchJson("POLE", POLE_URL, doc)) return;
+  g_poleF      = doc["current"]["temperature_2m"] | g_poleF;
+  g_poleFeelsF = doc["current"]["apparent_temperature"] | g_poleFeelsF;
+  Serial.printf("POLE: %.1fF, feels %.1fF\n", g_poleF, g_poleFeelsF);
+}
+
+// S. POLE, "-10F", "FEELS -22F".
+bool showPole(long) {
+  if (g_poleF <= -1000) return false;
+  showHeader(center8(foldDots("S. POLE")));
+  showFrame(center8(String((int)roundf(g_poleF)) + "F"), 2500);
+  if (g_poleFeelsF > -1000) showFadeFrame(String("FEELS ") + (int)roundf(g_poleFeelsF) + "F", 2000);
+  return true;
+}
+
+
 //  _                           _
 // | |    __ _ _   _ _ __   ___| |__
 // | |   / _` | | | | '_ \ / __| '_ \
@@ -5825,6 +6529,11 @@ void startAccessPoint() {
 //                      |_|
 
 
+// Boot-time demo, once Wi-Fi's up: feeds to play, by their FEEDS name, like
+// "voyager,dsn,311". Set to "" when done.
+#define DEMO_FEEDS ""
+void demoFeeds();
+
 void setup() {
   Serial.begin(9600);
   Serial.println("Board started");
@@ -5851,7 +6560,7 @@ void setup() {
   // title screen
   showText("github.com/andyhomecode/ads-b-esp32");
   showText("Andy's Bullshit Display");
-  showText(" V 9.1");
+  showText(" V 9.2");
 #if DEMO_TRANSITIONS
   demoTransitions();
 #endif
@@ -5897,6 +6606,7 @@ void setup() {
     setenv("TZ", "EST5EDT,M3.2.0,M11.1.0", 1);
     tzset();
 
+    demoFeeds();
 #if DEMO_WELL
     fetchWell();
     showWell(0);
@@ -5960,6 +6670,17 @@ const Feed FEEDS[] = {
   { 3,  "moon",        showMoonPhase,  [] { return true; },                       nullptr,         0 },
   { 3,  "tide",        showTide,       [] { return g_tideCount > 0; },            fetchTide,       TIDE_REFETCH_MS },
   { 2,  "water",       showWater,      [] { return g_waterF > -100; },            fetchWater,      WATER_REFETCH_MS },
+  { 2,  "season",      showKo,         [] { return true; },                       nullptr,         0 },
+  { 2,  "voyager",     showVoyager,    [] { return g_voyagerAu > 0; },            fetchVoyager,    VOYAGER_REFETCH_MS },
+  { 2,  "dsn",         showDsn,        [] { return g_dsnCount > 0; },             fetchDsn,        DSN_REFETCH_MS },
+  { 1,  "fireball",    showFireball,   [] { return g_fireball.kt > 0; },          fetchFireball,   FIREBALL_REFETCH_MS },
+  { 3,  "311",         show311,        [] { return g_311Count > 0; },             fetch311,        C311_REFETCH_MS },
+  { 2,  "wiki",        showWiki,       [] { return g_wikiTitle.length() > 0; },   fetchWiki,       WIKI_REFETCH_MS },
+  { 1,  "volcano",     showVolcano,    [] { return g_volcanoCount > 0; },         fetchVolcanoes,  VOLCANO_REFETCH_MS },
+  { 1,  "debt",        showDebt,       [] { return g_debt > 0; },                 fetchDebt,       DEBT_REFETCH_MS },
+  { 2,  "wallkill",    showWallkill,   hasWallkill,                               fetchWallkill,   WALLKILL_REFETCH_MS },
+  { 2,  "power",       showPower,      [] { return g_power.length() > 0; },       fetchPower,      POWER_REFETCH_MS },
+  { 1,  "south pole",  showPole,       [] { return g_poleF > -1000; },            fetchPole,       POLE_REFETCH_MS },
   { 2,  "well",        showWell,       hasWell,                                   fetchWell,       WELL_REFETCH_MS },
   { 6,  "iss",         showIss,        [] { return g_issOverhead; },              fetchIss,        ISS_REFETCH_MS },
   { 5,  "hurricane",   showHurricane,  [] { return g_hurricane.valid; },          fetchHurricane,  NHC_REFETCH_MS },
@@ -5975,6 +6696,18 @@ const Feed FEEDS[] = {
   { 1,  "handey",      showDeepThought, [] { return true; },                      nullptr,         0 },
 };
 #define NUM_FEEDS (sizeof(FEEDS) / sizeof(FEEDS[0]))
+
+// Fetches and shows each feed named in DEMO_FEEDS, in FEEDS order. "NO <name>"
+// means it had nothing.
+void demoFeeds() {
+  for (const Feed &f : FEEDS) {
+    if (String("," DEMO_FEEDS ",").indexOf(String(",") + f.name + ",") < 0) continue;
+    progReset();
+    if (f.fetch) f.fetch();
+    progFinish();
+    if (!f.has() || !f.show((long)time(nullptr))) showFadeFrame(String("NO ") + f.name, 2000);
+  }
+}
 
 // Draws feeds at random, weighted by FEEDS[].weight and without repeats,
 // fetching each candidate if it's due, until RANDOM_FEEDS_PER_CYCLE of them
