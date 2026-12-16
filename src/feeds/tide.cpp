@@ -9,11 +9,10 @@
 // NOAA tide predictions for The Battery, NY (station 8518750) -- the nearest
 // published tide station to home. time_zone=lst_ldt returns the station's own
 // local time, already DST-adjusted, so no timezone math is needed beyond
-// pulling hours/minutes back out of the string. range=48 starting at the top
-// of today comfortably covers "what's next" even late at night, without this
-// device ever needing to know what today's date is -- NOAA resolves the
-// literal "today" itself.
-#define TIDE_URL         "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?begin_date=today&range=48&station=" NOAA_STATION "&product=predictions&datum=MLLW&time_zone=lst_ldt&units=english&interval=hilo&format=json"
+// pulling hours/minutes back out of the string. 48 hours from the top of today
+// comfortably covers "what's next" even late at night. (It has to be a real
+// date: NOAA used to take begin_date=today, and now answers it with a 400.)
+#define TIDE_URL_BASE    "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?range=48&station=" NOAA_STATION "&product=predictions&datum=MLLW&time_zone=lst_ldt&units=english&interval=hilo&format=json&begin_date="
 #define TIDE_REFETCH_MS  14400000   // 4h -- plenty since every fetch already looks 48h ahead
 #define TIDE_MAX_EVENTS  16
 
@@ -31,13 +30,20 @@ static TideEvent g_tides[TIDE_MAX_EVENTS];
 static int       g_tideCount = 0;
 
 static void fetchTide() {
+  time_t now = time(nullptr);
+  if (now < CLOCK_VALID) return;  // no clock -> no date to ask for
+  struct tm t;
+  localtime_r(&now, &t);
+  char today[16];
+  strftime(today, sizeof(today), "%Y%m%d", &t);
+
   JsonDocument filter;
   filter["predictions"][0]["t"]    = true;
   filter["predictions"][0]["v"]    = true;
   filter["predictions"][0]["type"] = true;
 
   JsonDocument doc;
-  if (!fetchJson({"TIDE", TIDE_URL, 6000}, doc, &filter)) return;
+  if (!fetchJson({"TIDE", String(TIDE_URL_BASE) + today, 6000}, doc, &filter)) return;
 
   g_tideCount = 0;
   for (JsonObject p : doc["predictions"].as<JsonArray>()) {

@@ -1,4 +1,4 @@
-GET https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?begin_date=today&range=48&station=8518750&product=predictions&datum=MLLW&time_zone=lst_ldt&units=english&interval=hilo&format=json
+GET https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?range=48&station=8518750&product=predictions&datum=MLLW&time_zone=lst_ldt&units=english&interval=hilo&format=json&begin_date=20260912
 200
 {
  "predictions": [
