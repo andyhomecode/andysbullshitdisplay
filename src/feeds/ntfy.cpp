@@ -45,12 +45,8 @@ static String ntfyClean(const char *raw) {
 // The newest message matching `query` into `out`, blank if there isn't one. A
 // failed fetch leaves `out` alone.
 static void fetchNtfyQuery(const String &query, NtfyMessage &out) {
-  progBegin();
   String body;
-  if (!httpGet("NTFY", NTFY_URL_BASE NTFY_TOPIC "/json?poll=1&" + query, body)) {
-    progEnd('X');
-    return;
-  }
+  if (!fetchText({"NTFY", NTFY_URL_BASE NTFY_TOPIC "/json?poll=1&" + query}, body)) return;
   NtfyMessage m;
   body.trim();
   if (body.length()) {
@@ -58,7 +54,6 @@ static void fetchNtfyQuery(const String &query, NtfyMessage &out) {
     DeserializationError err = deserializeJson(doc, body.substring(body.lastIndexOf('\n') + 1));
     if (err) {
       Serial.printf("NTFY JSON: %s\n", err.c_str());
-      progEnd('X');
       return;
     }
     if (doc["event"] == "message") {
@@ -70,7 +65,6 @@ static void fetchNtfyQuery(const String &query, NtfyMessage &out) {
   }
   out = m;
   Serial.printf("NTFY: [%d] %s / %s\n", m.priority, m.title.c_str(), m.text.c_str());
-  progEnd(m.text.length() ? '*' : '0');
 }
 
 static void fetchNtfy() {

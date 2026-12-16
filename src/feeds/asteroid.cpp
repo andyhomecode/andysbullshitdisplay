@@ -35,18 +35,8 @@ static long cadTimeToEpoch(const char *cd) {
 }
 
 static void fetchAsteroid() {
-  progBegin();
-  String payload;
-  if (!httpGet("CAD", CAD_URL, payload)) {
-    progEnd('X');
-    return;
-  }
   JsonDocument doc;
-  if (deserializeJson(doc, payload)) {
-    Serial.println("CAD JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"CAD", CAD_URL}, doc)) return;
 
   // fields: des, orbit_id, jd, cd, dist, dist_min, dist_max, v_rel, v_inf, t_sigma_f, h
   JsonArray row = doc["data"][0];
@@ -61,7 +51,6 @@ static void fetchAsteroid() {
     g_rock.valid = g_rock.name.length() && g_rock.epoch > 0;
   }
   Serial.printf("CAD: %s\n", g_rock.valid ? g_rock.name.c_str() : "(none within range)");
-  progEnd(g_rock.valid ? '*' : '0');
 }
 
 // Asteroid, its name, how big, how close, and when.

@@ -27,13 +27,6 @@ static String g_squawkLine;  // "EMERGENCY UAL 123 B738 45 MI NE 12000 FT"; "" w
 static void fetchSquawks() {
   String tag, line;
   for (const SquawkCode &sq : SQUAWKS) {
-    progBegin();
-    String payload;
-    if (!httpGet("SQK", String(SQK_URL_BASE) + sq.code, payload)) {
-      progEnd('X');
-      continue;
-    }
-
     JsonDocument filter;
     filter["ac"][0]["flight"]   = true;
     filter["ac"][0]["t"]        = true;
@@ -42,17 +35,13 @@ static void fetchSquawks() {
     filter["ac"][0]["alt_baro"] = true;
 
     JsonDocument doc;
-    if (deserializeJson(doc, payload, DeserializationOption::Filter(filter))) {
-      Serial.println("SQK JSON parse error");
-      progEnd('X');
-      continue;
-    }
+    if (!fetchJson({"SQK", String(SQK_URL_BASE) + sq.code}, doc, &filter)) continue;
 
     float bestMi = SQK_RADIUS_MI;
     for (JsonObject a : doc["ac"].as<JsonArray>()) {
       if (a["lat"].isNull()) continue;
       float lat = a["lat"], lon = a["lon"];
-      float mi  = haversineKm(HOME_LAT, HOME_LON, lat, lon) * 0.621371f;
+      float mi  = haversineKm(HOME_LAT, HOME_LON, lat, lon) * MI_PER_KM;
       if (mi > bestMi) continue;
       bestMi = mi;
 
@@ -69,7 +58,6 @@ static void fetchSquawks() {
               compass8(bearingDeg(HOME_LAT, HOME_LON, lat, lon));
       if (alt > 0) line += " " + String(alt) + " FT";
     }
-    progEnd(line.length() ? '*' : '0');
     if (line.length()) break;  // most serious code wins
   }
   g_squawkTag  = tag;

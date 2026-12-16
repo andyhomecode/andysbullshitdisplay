@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 //  ____              _              _
 // / ___| _   _ _ __ | |_ __ ___   ___  ___| |_
@@ -21,39 +20,17 @@ struct SunTimes {
 static SunTimes g_sun;
 
 static void fetchSunTimes() {
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(5000);
-  http.begin(SUN_URL);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("SUN HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-  String payload = http.getString();
-  http.end();
-
   JsonDocument filter;
   filter["results"]["sunrise"] = true;
   filter["results"]["sunset"]  = true;
 
   JsonDocument doc;
-  if (deserializeJson(doc, payload, DeserializationOption::Filter(filter))) {
-    Serial.println("SUN JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"SUN", SUN_URL}, doc, &filter)) return;
 
   g_sun.sunriseEpoch = isoToEpoch(doc["results"]["sunrise"] | "");
   g_sun.sunsetEpoch  = isoToEpoch(doc["results"]["sunset"]  | "");
   g_sun.valid        = g_sun.sunriseEpoch > 0 && g_sun.sunsetEpoch > 0;
   Serial.printf("SUN: rise %ld set %ld\n", g_sun.sunriseEpoch, g_sun.sunsetEpoch);
-  progEnd(g_sun.valid ? '*' : 'X');
 }
 
 static bool showSunTimes(long) {

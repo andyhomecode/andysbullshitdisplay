@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 //  _   _ _   _  ____
 // | \ | | | | |/ ___|
@@ -47,23 +46,6 @@ static int hurricaneCategory(int windKt) {
 }
 
 static void fetchHurricane() {
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(6000);
-  http.begin(NHC_URL);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("NHC HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-  String payload = http.getString();
-  http.end();
-
   // Each storm entry also carries a pile of GIS/advisory sub-objects (track
   // cones, KMZ links, ...) we have no use for -- filter down to the handful
   // of scalar fields the display actually needs.
@@ -78,11 +60,7 @@ static void fetchHurricane() {
   filter["activeStorms"][0]["movementSpeed"]    = true;
 
   JsonDocument doc;
-  if (deserializeJson(doc, payload, DeserializationOption::Filter(filter))) {
-    Serial.println("NHC JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"NHC", NHC_URL, 6000}, doc, &filter)) return;
 
   g_hurricane = HurricaneInfo();  // clear -- stays invalid unless one qualifies below
   float bestMi = -1;
@@ -96,7 +74,7 @@ static void fetchHurricane() {
 
     float lat = s["latitudeNumeric"]  | 0.0f;
     float lon = s["longitudeNumeric"] | 0.0f;
-    float mi  = haversineKm(HOME_LAT, HOME_LON, lat, lon) * 0.621371f;
+    float mi  = haversineKm(HOME_LAT, HOME_LON, lat, lon) * MI_PER_KM;
     if (bestMi >= 0 && mi >= bestMi) continue;          // keep only the nearest
 
     bestMi = mi;
@@ -118,7 +96,6 @@ static void fetchHurricane() {
   Serial.printf("NHC: %s\n", g_hurricane.valid
       ? (g_hurricane.name + " " + String((int)g_hurricane.distanceMi) + "mi").c_str()
       : "(none)");
-  progEnd(g_hurricane.valid ? '*' : '0');
 }
 
 // Five frames, same cadence as a bus arrival: a "NOAA NHC" header, name,

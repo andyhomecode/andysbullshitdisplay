@@ -15,7 +15,7 @@ static double g_debt = 0, g_debtChange = 0;  // dollars; 0 = unknown
 
 static void fetchDebt() {
   JsonDocument doc;
-  if (!fetchJson("DEBT", DEBT_URL, doc)) return;
+  if (!fetchJson({"DEBT", DEBT_URL}, doc)) return;
   double now  = strtod(doc["data"][0]["tot_pub_debt_out_amt"] | "0", nullptr);  // strings
   double then = strtod(doc["data"][1]["tot_pub_debt_out_amt"] | "0", nullptr);
   if (now <= 0) return;

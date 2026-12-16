@@ -48,7 +48,7 @@ static void fetchTrains() {
     if (error) {
       Serial.print("JSON parse error: ");
       Serial.println(error.c_str());
-      progEnd('X');
+      progEnd();
       blink(true);
     } else {
       blink(false);
@@ -93,11 +93,11 @@ static void fetchTrains() {
       g_trainFetchEpoch  = nowEpoch;
       g_lastTrainFetchMs = millis();
       g_haveTrainData    = true;
-      progEnd(g_trainCount > 0 ? '*' : '0');
+      progEnd();
     }
   } else {
     Serial.printf("HTTP error: %d\n", httpCode);
-    progEnd('X');
+    progEnd();
     showText("HTTP " + String(httpCode));
     blink(true);
     ESP.restart();  // oh well

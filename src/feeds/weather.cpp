@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 #include "util/units.h"
 
 //__        ____  __       _   _ _____        __
@@ -39,23 +38,6 @@ struct WxNow {
 static WxNow g_wxNow;
 
 static void fetchWxNow() {
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(5000);
-  http.begin(WXNOW_URL);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("WXNOW HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-  String payload = http.getString();
-  http.end();
-
   JsonDocument filter;
   filter["properties"]["temperature"]["value"] = true;
   filter["properties"]["dewpoint"]["value"]    = true;
@@ -64,16 +46,11 @@ static void fetchWxNow() {
   filter["properties"]["textDescription"]      = true;
 
   JsonDocument doc;
-  if (deserializeJson(doc, payload, DeserializationOption::Filter(filter))) {
-    Serial.println("WXNOW JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"WXNOW", WXNOW_URL}, doc, &filter)) return;
 
   JsonObject p = doc["properties"];
   if (p["temperature"]["value"].isNull()) {
     Serial.println("WXNOW: station has no current reading");
-    progEnd('0');  // keep the last known reading
     return;
   }
 
@@ -92,7 +69,6 @@ static void fetchWxNow() {
 
   Serial.printf("WXNOW: %.0fF feels %.0fF dew %.0fF %s\n",
       g_wxNow.tempF, g_wxNow.feelsF, g_wxNow.dewF, g_wxNow.conditions.c_str());
-  progEnd('*');
 }
 
 // Header, temp, feels-like (only when it actually differs), dew point, then
@@ -134,33 +110,12 @@ static WxForecastPeriod g_wxForecast[WXFC_PERIODS];
 static bool             g_haveWxForecast = false;
 
 static void fetchWxForecast() {
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(6000);
-  http.begin(WXFC_URL);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("WXFC HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-  String payload = http.getString();
-  http.end();
-
   JsonDocument filter;
   filter["properties"]["periods"][0]["name"]          = true;
   filter["properties"]["periods"][0]["shortForecast"] = true;
 
   JsonDocument doc;
-  if (deserializeJson(doc, payload, DeserializationOption::Filter(filter))) {
-    Serial.println("WXFC JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"WXFC", WXFC_URL, 6000}, doc, &filter)) return;
 
   int n = 0;
   for (JsonObject p : doc["properties"]["periods"].as<JsonArray>()) {
@@ -171,7 +126,6 @@ static void fetchWxForecast() {
   }
   g_haveWxForecast = (n > 0);
   Serial.printf("WXFC: %d periods\n", n);
-  progEnd(n > 0 ? '*' : '0');
 }
 
 // Two frames per period: its name (e.g. "Tonight", "This Afternoon") as a

@@ -29,23 +29,12 @@ static Quote g_yen = {"YEN",     "JPY%3DX", 2, 1.0f};   // yen per dollar
 static Quote g_btc = {"BITCOIN", "BTC-USD", 0, 5.0f};
 
 static void fetchQuote(Quote &q) {
-  progBegin();
-  String payload;
-  if (!httpGet(q.label, String(QUOTE_URL_BASE) + q.symbol + "?interval=1d&range=1d", payload)) {
-    progEnd('X');
-    return;
-  }
-
   JsonDocument filter;
   filter["chart"]["result"][0]["meta"]["regularMarketPrice"] = true;
   filter["chart"]["result"][0]["meta"]["chartPreviousClose"] = true;
 
   JsonDocument doc;
-  if (deserializeJson(doc, payload, DeserializationOption::Filter(filter))) {
-    Serial.printf("%s JSON parse error\n", q.label);
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({q.label, String(QUOTE_URL_BASE) + q.symbol + "?interval=1d&range=1d"}, doc, &filter)) return;
 
   JsonObject meta = doc["chart"]["result"][0]["meta"];
   float price = meta["regularMarketPrice"] | 0.0f;
@@ -56,7 +45,6 @@ static void fetchQuote(Quote &q) {
     q.valid     = true;
   }
   Serial.printf("%s: %.2f (prev %.2f)\n", q.label, price, prev);
-  progEnd(price > 0 && prev > 0 ? '*' : '0');
 }
 
 // The label, the level, the point change, the percent change, then the level

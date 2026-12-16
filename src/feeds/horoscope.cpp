@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 // --- Daily horoscope (novelty, not a real feed) -----------------------------
 // freehoroscopeapi.com, no key needed. Paragraph-length prose per sign, same
@@ -25,38 +24,16 @@ static Horoscope g_horoscopes[] = {
 
 static void fetchHoroscopes() {
   for (size_t i = 0; i < NUM_HOROSCOPES; i++) {
-    progBegin();
-
-    HTTPClient http;
-    http.setUserAgent(USER_AGENT);
-    http.setConnectTimeout(4000);
-    http.setTimeout(5000);
-    http.begin(String(HOROSCOPE_URL_BASE) + g_horoscopes[i].sign);
-    int code = http.GET();
-    if (code != HTTP_CODE_OK) {
-      Serial.printf("HOROSCOPE %s HTTP %d\n", g_horoscopes[i].sign, code);
-      http.end();
-      progEnd('X');
-      continue;
-    }
-    String payload = http.getString();
-    http.end();
-
     JsonDocument filter;
     filter["data"]["horoscope"] = true;
 
     JsonDocument doc;
-    if (deserializeJson(doc, payload, DeserializationOption::Filter(filter))) {
-      Serial.printf("HOROSCOPE %s JSON parse error\n", g_horoscopes[i].sign);
-      progEnd('X');
-      continue;
-    }
+    if (!fetchJson({"HOROSCOPE", String(HOROSCOPE_URL_BASE) + g_horoscopes[i].sign}, doc, &filter)) continue;
 
     g_horoscopes[i].text  = firstSentence(String(doc["data"]["horoscope"] | ""));
     g_horoscopes[i].valid = g_horoscopes[i].text.length() > 0;
     Serial.printf("HOROSCOPE %s: %s\n", g_horoscopes[i].sign,
         g_horoscopes[i].valid ? "ok" : "empty");
-    progEnd(g_horoscopes[i].valid ? '*' : '0');
   }
 }
 

@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 #include "feeds/cap.h"
 
 //                    _   _
@@ -27,23 +26,6 @@
 static CapAlert g_wxAlert;  // e.g. event "Winter Weather Advisory"; event=="" when clear
 
 static void fetchWeatherAlert() {
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);              // NWS asks for an identifying UA
-  http.setConnectTimeout(4000);
-  http.setTimeout(4000);
-  http.begin(WX_URL);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("WX HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return;  // keep the last known alert; don't drop a real one on a blip
-  }
-  String payload = http.getString();
-  http.end();
-
   // Keep only features[*].properties.{event,severity,urgency} -- full alert
   // bodies are huge.
   JsonDocument filter;
@@ -51,11 +33,7 @@ static void fetchWeatherAlert() {
   filter["features"][0]["properties"]["severity"] = true;
   filter["features"][0]["properties"]["urgency"]  = true;
   JsonDocument doc;
-  if (deserializeJson(doc, payload, DeserializationOption::Filter(filter))) {
-    Serial.println("WX JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"WX", WX_URL, 4000}, doc, &filter)) return;
 
   JsonArray feats = doc["features"];
   if (!feats.isNull() && feats.size() > 0) {
@@ -67,7 +45,6 @@ static void fetchWeatherAlert() {
     g_wxAlert = CapAlert();
   }
   Serial.printf("WX: %s\n", g_wxAlert.event.length() ? g_wxAlert.event.c_str() : "(clear)");
-  progEnd(g_wxAlert.event.length() ? '*' : '0');    // '0' == no active alert
 }
 
 // weather alert, source tag then just the title. Header is centered

@@ -17,12 +17,10 @@
 static float g_co2 = -1;
 
 static void fetchCo2() {
-  progBegin();
   String tail;
-  if (!httpGet("CO2", CO2_URL, tail, "bytes=-300")) {
-    progEnd('X');
-    return;
-  }
+  HttpRequest req("CO2", CO2_URL);
+  req.range = "bytes=-300";
+  if (!fetchText(req, tail)) return;
   tail.trim();
   String line = tail.substring(tail.lastIndexOf('\n') + 1);
   int Y, Mo, D;
@@ -30,10 +28,8 @@ static void fetchCo2() {
   if (sscanf(line.c_str(), "%d %d %d %f %f", &Y, &Mo, &D, &dec, &ppm) == 5 && ppm > 0) {
     g_co2 = ppm;
     Serial.printf("CO2: %.2f ppm (%d-%02d-%02d)\n", ppm, Y, Mo, D);
-    progEnd('*');
   } else {
     Serial.printf("CO2: can't parse \"%s\"\n", line.c_str());
-    progEnd('X');
   }
 }
 

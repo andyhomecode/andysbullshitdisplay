@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 //                      _
 //   __ _ _   _  __ _  | | _____
@@ -28,29 +27,8 @@ static void fetchQuake() {
   long now = (long)time(nullptr);
   if (now < CLOCK_VALID) return;      // no clock yet -> can't judge the 24h window
 
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(4000);
-  http.begin(EQ_URL);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("EQ HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-  String payload = http.getString();
-  http.end();
-
   JsonDocument doc;
-  if (deserializeJson(doc, payload)) {
-    Serial.println("EQ JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"EQ", EQ_URL, 4000}, doc)) return;
 
   g_quakeLine = "";
   for (JsonObject f : doc["features"].as<JsonArray>()) {   // newest first
@@ -72,7 +50,6 @@ static void fetchQuake() {
     break;
   }
   Serial.printf("EQ: %s\n", g_quakeLine.length() ? g_quakeLine.c_str() : "(none)");
-  progEnd(g_quakeLine.length() ? '*' : '0');
 }
 
 // Like the weather alert, but the tag shakes instead of blinking.

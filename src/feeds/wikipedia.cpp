@@ -26,9 +26,7 @@ static void fetchWiki() {
     gmtime_r(&day, &t);
     char date[16];
     strftime(date, sizeof(date), "%Y/%m/%d", &t);
-    progBegin();
-    httpGetHead("WIKI", String(WIKI_URL_BASE) + date, WIKI_MAX_BYTES, body);
-    progEnd(body.length() ? '*' : 'X');
+    fetchHead({"WIKI", String(WIKI_URL_BASE) + date}, WIKI_MAX_BYTES, body);
   }
   // {"article":"Lee_Majors","views":385034,"rank":4}, most-read first
   const String KEY = "\"article\":\"", VIEWS = "\",\"views\":";

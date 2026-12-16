@@ -14,7 +14,7 @@ static float g_poleF = -1000, g_poleFeelsF = -1000;  // -1000 = no reading yet
 
 static void fetchPole() {
   JsonDocument doc;
-  if (!fetchJson("POLE", POLE_URL, doc)) return;
+  if (!fetchJson({"POLE", POLE_URL}, doc)) return;
   g_poleF      = doc["current"]["temperature_2m"] | g_poleF;
   g_poleFeelsF = doc["current"]["apparent_temperature"] | g_poleFeelsF;
   Serial.printf("POLE: %.1fF, feels %.1fF\n", g_poleF, g_poleFeelsF);

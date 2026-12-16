@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 #include "feeds/cap.h"
 
 //                          ___  _____ __  __
@@ -108,22 +107,8 @@ static String oemCapDocUrl(const String &item) {
 }
 
 static void fetchOemAlert() {
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(4000);
-  http.begin(OEM_RSS_URL);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("OEM HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return;  // keep the last known alert; don't drop a real one on a blip
-  }
-  String rss = http.getString();
-  http.end();
+  String rss;
+  if (!fetchText({"OEM", OEM_RSS_URL, 4000}, rss)) return;  // keep the last alert; don't drop a real one on a blip
 
   g_oemAlert = CapAlert();
 
@@ -163,22 +148,9 @@ static void fetchOemAlert() {
       continue;
     }
 
-    HTTPClient capHttp;
-    capHttp.setUserAgent(USER_AGENT);
-    capHttp.setConnectTimeout(4000);
-    capHttp.setTimeout(4000);
-    capHttp.begin(capUrl);
-    int capCode = capHttp.GET();
-    if (capCode != HTTP_CODE_OK) {
-      Serial.printf("OEM item %d: \"%s\" -- CAP doc fetch HTTP %d\n",
-                    fetched, title.c_str(), capCode);
-      capHttp.end();
-      fetched++;
-      continue;
-    }
-    String cap = capHttp.getString();
-    capHttp.end();
+    String cap;
     fetched++;
+    if (!fetchText({"OEM CAP", capUrl, 4000}, cap)) continue;
 
     CapAlert a;
     a.event     = xmlTag(cap, "event");
@@ -205,7 +177,6 @@ static void fetchOemAlert() {
   else if (fetched == 0) Serial.printf("OEM: %d items, none English-titled\n", scanned);
 
   Serial.printf("OEM: %s\n", g_oemAlert.event.length() ? g_oemAlert.event.c_str() : "(none)");
-  progEnd(g_oemAlert.event.length() ? '*' : '0');
 }
 
 // OEM alerts can sit in the feed for days. Age the current one from its CAP

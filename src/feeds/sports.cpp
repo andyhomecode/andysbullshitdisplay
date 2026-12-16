@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 //  ____                   _
 // / ___| _ __   ___  _ __| |_ ___
@@ -58,31 +57,8 @@ static long espnTimeToEpoch(const char *iso) {
 }
 
 static void fetchTeam(Team &t) {
-  progBegin();
   t.fetched   = true;
   t.fetchedMs = millis();
-
-  HTTPClient http;
-  http.useHTTP10(true);  // a plain body, no chunk-size lines mixed in
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(8000);
-  http.begin(String(ESPN_URL_BASE) + t.path);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("SPORTS %s HTTP %d\n", t.label, code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-
-  WiFiClient &stream = http.getStream();
-  if (!stream.find("\"nextEvent\":")) {
-    Serial.printf("SPORTS %s: no nextEvent\n", t.label);
-    http.end();
-    progEnd('X');
-    return;
-  }
 
   JsonDocument filter;
   filter[0]["date"] = true;
@@ -95,19 +71,13 @@ static void fetchTeam(Team &t) {
   fc["competitors"][0]["team"]["abbreviation"] = true;
 
   JsonDocument doc;  // parses just the nextEvent array, then stops reading
-  DeserializationError err = deserializeJson(doc, stream, DeserializationOption::Filter(filter));
-  http.end();
-  if (err) {
-    Serial.printf("SPORTS %s JSON %s\n", t.label, err.c_str());
-    progEnd('X');
-    return;
-  }
+  HttpRequest req(t.label, String(ESPN_URL_BASE) + t.path, 8000);
+  if (!fetchBigJson(req, doc, filter, "\"nextEvent\":")) return;
 
   t.state = 0;
   JsonObject ev = doc[0];
   if (ev.isNull()) {  // nothing scheduled -- off-season
     Serial.printf("SPORTS %s: no game\n", t.label);
-    progEnd('0');
     return;
   }
   JsonObject comp  = ev["competitions"][0];
@@ -130,7 +100,6 @@ static void fetchTeam(Team &t) {
   t.state  = state == "pre" ? 'p' : state == "in" ? 'i' : state == "post" ? 'f' : 0;
   Serial.printf("SPORTS %s: %c %s %s-%s %s\n", t.label, t.state ? t.state : '-',
                 t.opp.c_str(), t.usScore.c_str(), t.oppScore.c_str(), t.detail.c_str());
-  progEnd('*');
 }
 
 // Refreshes one team: a live game first, else whichever is most overdue.

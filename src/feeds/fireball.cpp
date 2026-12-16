@@ -20,7 +20,7 @@ static Fireball g_fireball;
 
 static void fetchFireball() {
   JsonDocument doc;
-  if (!fetchJson("FIREBALL", FIREBALL_URL, doc)) return;
+  if (!fetchJson({"FIREBALL", FIREBALL_URL}, doc)) return;
   // [date, energy, impact-e, lat, lat-dir, lon, lon-dir, alt, vel], all strings
   JsonArrayConst d = doc["data"][0];
   if (d.isNull()) return;
@@ -43,7 +43,7 @@ static bool showFireball(long) {
   snprintf(buf, sizeof(buf), g_fireball.kt < 10 ? "%.2f KT" : "%.0f KT", g_fireball.kt);
   showFrame(center8(buf), 3000);
   snprintf(buf, sizeof(buf), "%d MI %s",
-           (int)roundf(haversineKm(HOME_LAT, HOME_LON, g_fireball.lat, g_fireball.lon) * 0.621371f),
+           (int)roundf(haversineKm(HOME_LAT, HOME_LON, g_fireball.lat, g_fireball.lon) * MI_PER_KM),
            compass8(bearingDeg(HOME_LAT, HOME_LON, g_fireball.lat, g_fireball.lon)));
   showFadeFrame(buf, 2000);
   showFrame(center8(String(MONTHS[m - 1]) + " " + d), 2000);

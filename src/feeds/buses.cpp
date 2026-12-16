@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 //  _               _
 // | |__  _   _ ___| |_ ___
@@ -35,35 +34,12 @@ static int        g_busCount[NUM_BUS_FEEDS] = {0};
 static void fetchOneBusFeed(int fi) {
   const BusFeed &feed = BUS_FEEDS[fi];
 
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(4000);
-  http.begin(String(BUS_URL_BASE) + "?key=" + BUSTIME_API_KEY +
-             "&MonitoringRef=" + feed.stopRef);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("BUS %s HTTP %d\n", feed.linePrefix, code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-  String payload = http.getString();
-  http.end();
-
   // One stop's SIRI response is small (a few KB), so just parse the whole
   // thing -- no filter. (An earlier filter build was silently empty, which is
-  // why no buses ever showed.) SIRI nests fairly deep, so lift the limit.
+  // why no buses ever showed.)
   JsonDocument doc;
-  DeserializationError err =
-      deserializeJson(doc, payload, DeserializationOption::NestingLimit(20));
-  if (err) {
-    Serial.printf("BUS %s parse error: %s\n", feed.linePrefix, err.c_str());
-    progEnd('X');
-    return;
-  }
+  String url = String(BUS_URL_BASE) + "?key=" + BUSTIME_API_KEY + "&MonitoringRef=" + feed.stopRef;
+  if (!fetchJson({feed.linePrefix, url, 4000}, doc)) return;
 
   JsonArray visits = doc["Siri"]["ServiceDelivery"]["StopMonitoringDelivery"][0]
                         ["MonitoredStopVisit"];
@@ -88,7 +64,6 @@ static void fetchOneBusFeed(int fi) {
   }
   g_busCount[fi] = n;
   Serial.printf("BUS %s: %d\n", feed.linePrefix, n);
-  progEnd(n > 0 ? '*' : '0');
 }
 
 static void fetchBuses() {

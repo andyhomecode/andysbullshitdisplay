@@ -38,23 +38,12 @@ static const char *wmoText(int c) {
 }
 
 static void fetchTokyo() {
-  progBegin();
-  String payload;
-  if (!httpGet("TOKYO", TOKYO_WX_URL, payload)) {
-    progEnd('X');
-    return;
-  }
   JsonDocument doc;
-  if (deserializeJson(doc, payload) || doc["current"]["temperature_2m"].isNull()) {
-    Serial.println("TOKYO JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"TOKYO", TOKYO_WX_URL}, doc) || doc["current"]["temperature_2m"].isNull()) return;
   g_tokyo.tempC = doc["current"]["temperature_2m"];
   g_tokyo.code  = doc["current"]["weather_code"] | 0;
   g_tokyo.valid = true;
   Serial.printf("TOKYO: %.1fC %s\n", g_tokyo.tempC, wmoText(g_tokyo.code));
-  progEnd('*');
 }
 
 // Tokyo, the time there, the temperature in both units, then the sky.

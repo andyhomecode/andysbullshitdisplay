@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 //   ____ _ _   _  ____  _ _
 //  / ___(_) |_(_) __ )(_) | _____
@@ -19,6 +18,7 @@
 // instead of pulling in more parsing machinery than the job needs).
 #define CITIBIKE_STATUS_URL "https://gbfs.citibikenyc.com/gbfs/en/station_status.json"
 #define CITIBIKE_REFETCH_MS 30000
+#define CITIBIKE_MAX_BYTES  4000000   // the time limit comes first
 
 #define NUM_CITIBIKE_STATIONS (sizeof(CITIBIKE_STATION_IDS) / sizeof(CITIBIKE_STATION_IDS[0]))
 
@@ -41,39 +41,16 @@ static long jsonIntAfterKey(const String &window, const char *key) {
 }
 
 static void fetchCitibike() {
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(8000);
-  http.begin(CITIBIKE_STATUS_URL);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("CITIBIKE HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-
-  // Stream the body and hand-scan for our station_ids, rather than buffering
-  // the ~1 MB all-stations payload -- see the comment on CITIBIKE_STATUS_URL.
-  WiFiClient *stream = http.getStreamPtr();
   bool found[NUM_CITIBIKE_STATIONS] = {false};
   long bikes[NUM_CITIBIKE_STATIONS] = {0};
   long docks[NUM_CITIBIKE_STATIONS] = {0};
   size_t stillLooking = NUM_CITIBIKE_STATIONS;
 
+  HttpRequest req("CITIBIKE", CITIBIKE_STATUS_URL, 8000);
+  req.streamMs = 10000;
   String buf;
-  buf.reserve(1600);
-  char chunk[257];
-  unsigned long start = millis();
-  while (http.connected() && stillLooking > 0 && millis() - start < 10000) {
-    size_t avail = stream->available();
-    if (avail == 0) { delay(1); continue; }
-    if (avail > sizeof(chunk) - 1) avail = sizeof(chunk) - 1;
-    size_t got = stream->readBytes(chunk, avail);
-    chunk[got] = '\0';
+  buf.reserve(1700);
+  fetchChunks(req, CITIBIKE_MAX_BYTES, [&](const char *chunk) {
     buf += chunk;
     if (buf.length() > 1400) buf.remove(0, buf.length() - 1400);  // keep a tail window
 
@@ -92,13 +69,12 @@ static void fetchCitibike() {
       found[i] = true;
       stillLooking--;
     }
-  }
-  http.end();
+    return stillLooking > 0;
+  });
 
   if (stillLooking > 0) {
     Serial.printf("CITIBIKE: only found %d/%d stations\n",
                   (int)(NUM_CITIBIKE_STATIONS - stillLooking), (int)NUM_CITIBIKE_STATIONS);
-    progEnd('X');
     return;  // keep the last known reading rather than show a partial total
   }
 
@@ -109,7 +85,6 @@ static void fetchCitibike() {
     g_citibikeDocks += docks[i];
   }
   Serial.printf("CITIBIKE: %ld bikes, %ld docks\n", g_citibikeBikes, g_citibikeDocks);
-  progEnd('*');
 }
 
 // A bike rides in ahead of the name, which parks and gets an arrow through it.

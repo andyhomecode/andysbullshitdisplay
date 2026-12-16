@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 //  _   _       _ _     _
 // | | | | ___ | (_) __| | __ _ _   _
@@ -29,23 +28,6 @@ static Holiday g_jpHoliday;
 // Fills `out` with the first holiday in `url`'s list that's nationwide or,
 // when `county` is given, observed there.
 static void fetchHolidayFrom(const char *tag, const char *url, const char *county, Holiday &out) {
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(5000);
-  http.begin(url);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("%s HTTP %d\n", tag, code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-  String payload = http.getString();
-  http.end();
-
   JsonDocument filter;
   filter[0]["date"]     = true;
   filter[0]["name"]     = true;
@@ -53,11 +35,7 @@ static void fetchHolidayFrom(const char *tag, const char *url, const char *count
   filter[0]["counties"] = true;
 
   JsonDocument doc;
-  if (deserializeJson(doc, payload, DeserializationOption::Filter(filter))) {
-    Serial.printf("%s JSON parse error\n", tag);
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({tag, url}, doc, &filter)) return;
 
   out.valid = false;
   for (JsonObject h : doc.as<JsonArray>()) {
@@ -77,7 +55,6 @@ static void fetchHolidayFrom(const char *tag, const char *url, const char *count
     break;  // list is soonest-first
   }
   Serial.printf("%s: %s\n", tag, out.valid ? out.name.c_str() : "(none applicable)");
-  progEnd(out.valid ? '*' : '0');
 }
 
 static void fetchHoliday()   { fetchHolidayFrom("HOLIDAY", HOLIDAY_URL, "US-NY", g_holiday); }

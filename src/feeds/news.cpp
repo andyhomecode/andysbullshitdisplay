@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 //  _   _ ____  ____
 // | \ | |  _ \|  _ \
@@ -20,22 +19,8 @@ static String g_news[NEWS_MAX];
 static int    g_newsCount = 0;
 
 static void fetchNews() {
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(5000);
-  http.begin(NEWS_URL);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("NEWS HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-  String page = http.getString();
-  http.end();
+  String page;
+  if (!fetchText({"NEWS", NEWS_URL}, page)) return;
 
   int n = 0;
   int at = 0;
@@ -51,7 +36,6 @@ static void fetchNews() {
   }
   if (n) g_newsCount = n;  // a bad scrape keeps the last good batch
   Serial.printf("NEWS: %d headlines\n", n);
-  progEnd(n ? '*' : '0');
 }
 
 // NEWS pulses in and out (fade, like the 8-ball intro -- it's not an alert,

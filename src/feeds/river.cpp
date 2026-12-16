@@ -17,7 +17,7 @@ static long  g_wallkillAt = 0;                       // UTC epoch
 
 static void fetchWallkill() {
   JsonDocument doc;
-  if (!fetchJson("WALLKILL", WALLKILL_URL, doc)) return;
+  if (!fetchJson({"WALLKILL", WALLKILL_URL}, doc)) return;
   for (JsonObjectConst f : doc["features"].as<JsonArrayConst>()) {
     JsonObjectConst r = f["properties"];
     const char *v = r["value"] | "";

@@ -18,24 +18,10 @@
 static float g_kp = -1;  // latest Kp; -1 when unknown or stale
 
 static void fetchKp() {
-  progBegin();
-  String payload;
-  if (!httpGet("KP", KP_URL, payload)) {
-    progEnd('X');
-    return;
-  }
-
   JsonDocument doc;
-  if (deserializeJson(doc, payload)) {
-    Serial.println("KP JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"KP", KP_URL}, doc)) return;
   JsonArray rows = doc.as<JsonArray>();
-  if (rows.size() == 0) {
-    progEnd('0');
-    return;
-  }
+  if (rows.size() == 0) return;
 
   // Oldest-first. Rows are objects today; SWPC used to send arrays of
   // strings (header row first), so accept either shape.
@@ -55,7 +41,6 @@ static void fetchKp() {
   if (now > CLOCK_VALID && now - isoToEpoch(when.c_str()) > KP_MAX_AGE_S) kp = -1;
   g_kp = kp;
   Serial.printf("KP: %.2f\n", g_kp);
-  progEnd(g_kp >= 0 ? '*' : '0');
 }
 
 static bool showAurora(long) {

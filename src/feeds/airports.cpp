@@ -41,12 +41,8 @@ static String durShort(const String &s) {
 }
 
 static void fetchAirports() {
-  progBegin();
   String xml;
-  if (!httpGet("FAA", FAA_URL, xml)) {
-    progEnd('X');
-    return;
-  }
+  if (!fetchText({"FAA", FAA_URL}, xml)) return;
 
   String found[NUM_FAA_AIRPORTS];
   int at = 0;
@@ -95,7 +91,6 @@ static void fetchAirports() {
     }
   }
   if (!n) Serial.println("FAA: EWR/LGA/JFK normal");
-  progEnd(n ? '*' : '0');
 }
 
 static bool hasAirportDelays() {

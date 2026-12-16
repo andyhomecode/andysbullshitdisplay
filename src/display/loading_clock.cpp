@@ -41,10 +41,8 @@ void progBegin() {
   g_frame    = now;
 }
 
-// `result` ('*' data | '0' none | 'X' error) isn't drawn -- each fetch logs
-// its own outcome to Serial. Just steps the dot, bouncing off either end.
-void progEnd(char result) {
-  (void)result;
+// Steps the dot, bouncing off either end.
+void progEnd() {
   if (g_progPos + g_progDir < 0 || g_progPos + g_progDir > 7) g_progDir = -g_progDir;
   g_progPos += g_progDir;
   writeRawFrame(g_progText, g_progPos);

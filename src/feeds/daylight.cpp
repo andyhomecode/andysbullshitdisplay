@@ -18,23 +18,12 @@ static long g_dayLen[2] = {-1, -1};  // seconds: [0] today, [1] yesterday
 static void fetchDaylight() {
   const char *days[2] = {"today", "yesterday"};
   for (int i = 0; i < 2; i++) {
-    progBegin();
-    String payload;
-    if (!httpGet("DAYLEN", String(DAYLEN_URL_BASE) + days[i], payload)) {
-      progEnd('X');
-      continue;
-    }
     JsonDocument filter;
     filter["results"]["day_length"] = true;
     JsonDocument doc;
-    if (deserializeJson(doc, payload, DeserializationOption::Filter(filter))) {
-      Serial.println("DAYLEN JSON parse error");
-      progEnd('X');
-      continue;
-    }
+    if (!fetchJson({"DAYLEN", String(DAYLEN_URL_BASE) + days[i]}, doc, &filter)) continue;
     long len = doc["results"]["day_length"] | -1L;
     if (len > 0) g_dayLen[i] = len;
-    progEnd(len > 0 ? '*' : '0');
   }
   Serial.printf("DAYLEN: %ld s, yesterday %ld s\n", g_dayLen[0], g_dayLen[1]);
 }

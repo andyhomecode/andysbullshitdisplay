@@ -14,22 +14,11 @@
 static float g_waterF = -1000;  // -1000 = no reading yet
 
 static void fetchWater() {
-  progBegin();
-  String payload;
-  if (!httpGet("WATER", WATER_URL, payload)) {
-    progEnd('X');
-    return;
-  }
   JsonDocument doc;
-  if (deserializeJson(doc, payload)) {
-    Serial.println("WATER JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"WATER", WATER_URL}, doc)) return;
   const char *v = doc["data"][0]["v"] | "";  // a string: "66.6"
   if (v[0]) g_waterF = atof(v);              // a bad reading keeps the last one
   Serial.printf("WATER: %s\n", v[0] ? v : "(none)");
-  progEnd(v[0] ? '*' : '0');
 }
 
 static bool showWater(long) {

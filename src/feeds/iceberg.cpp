@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 //  _____ ___  _   _ _____ _____
 // | ____/ _ \| \ | | ____|_   _|
@@ -32,35 +31,12 @@ static Iceberg g_iceberg;
 // Keeps the last data on an HTTP/parse error; clears it on an empty-but-OK
 // response.
 static void fetchIceberg() {
-  progBegin();
-
-  HTTPClient http;
-  http.useHTTP10(true);  // no chunked body -- see above
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(8000);
-  http.begin(EONET_ICE_URL);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("EONET HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-
   JsonDocument filter;
   filter["events"][0]["title"]                         = true;
   filter["events"][0]["geometry"][0]["magnitudeValue"] = true;
 
   JsonDocument doc;
-  DeserializationError err = deserializeJson(doc, http.getStream(),
-                                             DeserializationOption::Filter(filter));
-  http.end();
-  if (err) {
-    Serial.printf("EONET JSON %s\n", err.c_str());
-    progEnd('X');
-    return;
-  }
+  if (!fetchBigJson({"EONET", EONET_ICE_URL, 8000}, doc, filter)) return;
 
   g_iceberg = Iceberg();
   for (JsonObject e : doc["events"].as<JsonArray>()) {
@@ -77,7 +53,6 @@ static void fetchIceberg() {
   }
 
   Serial.printf("EONET: %s\n", g_iceberg.valid ? g_iceberg.name.c_str() : "(none)");
-  progEnd(g_iceberg.valid ? '*' : '0');
 }
 
 // Biggest open iceberg: name, area, and how many Manhattans that is.

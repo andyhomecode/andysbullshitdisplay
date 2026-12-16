@@ -17,5 +17,5 @@
 
 void progReset();
 void progBegin();
-void progEnd(char result);
+void progEnd();
 void progFinish();

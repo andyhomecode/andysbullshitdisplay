@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 //  ___ ____ ____
 // |_ _/ ___/ ___|
@@ -24,36 +23,14 @@
 static bool g_issOverhead = false;
 
 static void fetchIss() {
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(4000);
-  http.begin(ISS_URL);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("ISS HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-  String payload = http.getString();
-  http.end();
-
   JsonDocument doc;
-  if (deserializeJson(doc, payload)) {
-    Serial.println("ISS JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"ISS", ISS_URL, 4000}, doc)) return;
 
   float lat = doc["latitude"]  | 0.0f;
   float lon = doc["longitude"] | 0.0f;
   float km  = haversineKm(HOME_LAT, HOME_LON, lat, lon);
   g_issOverhead = km <= ISS_OVERHEAD_KM;
   Serial.printf("ISS: %.0f km away%s\n", km, g_issOverhead ? " -- OVERHEAD" : "");
-  progEnd(g_issOverhead ? '*' : '0');
 }
 
 // One frame, same as a bus arrival -- shown only while it's actually overhead.

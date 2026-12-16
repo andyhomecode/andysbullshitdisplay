@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 // __        __            _
 // \ \      / /__  _ __ __| |
@@ -24,38 +23,13 @@ struct WordOfDay {
 static WordOfDay g_word;
 
 static void fetchWord() {
-  progBegin();
-
-  HTTPClient http;
-  http.useHTTP10(true);  // a plain body, no chunk-size lines mixed in
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(5000);
-  http.begin(WOTD_URL);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("WOTD HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-
-  WiFiClient *stream = http.getStreamPtr();
   String buf;
   buf.reserve(WOTD_MAX_BYTES);
-  char chunk[257];
-  unsigned long start = millis();
-  while ((http.connected() || stream->available()) &&
-         buf.length() < WOTD_MAX_BYTES && millis() - start < 8000) {
-    size_t avail = stream->available();
-    if (avail == 0) { delay(1); continue; }
-    if (avail > sizeof(chunk) - 1) avail = sizeof(chunk) - 1;
-    size_t got = stream->readBytes(chunk, avail);
-    chunk[got] = '\0';
+  bool ok = fetchChunks({"WOTD", WOTD_URL}, WOTD_MAX_BYTES, [&](const char *chunk) {
     buf += chunk;
-    if (buf.indexOf("See the entry") >= 0) break;
-  }
-  http.end();
+    return buf.indexOf("See the entry") < 0;
+  });
+  if (!ok) return;
 
   // <item><title><![CDATA[slew]]></title> ... <em>noun</em><br /> <p>definition</p>
   int item = buf.indexOf("<item>");
@@ -68,7 +42,6 @@ static void fetchWord() {
   int p1   = p0 < 0 ? -1 : buf.indexOf("</p>", p0);
   if (p1 < 0 || em0 < t1) {
     Serial.println("WOTD: couldn't find today's entry");
-    progEnd('X');
     return;
   }
   g_word.word  = stripTags(buf.substring(t0 + 9, t1));
@@ -77,7 +50,6 @@ static void fetchWord() {
   g_word.def   = firstSentence(stripTags(buf.substring(p0 + 3, p1)));
   g_word.valid = g_word.word.length() && g_word.def.length();
   Serial.printf("WOTD: %s (%s)\n", g_word.word.c_str(), g_word.pos.c_str());
-  progEnd(g_word.valid ? '*' : '0');
 }
 
 // Word, the word, its part of speech, then the definition.

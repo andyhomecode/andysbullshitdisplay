@@ -22,7 +22,9 @@ static void fetchPower() {
   char day[12];
   strftime(day, sizeof(day), "%Y%m%d", &t);
   String csv;
-  if (!fetchText("POWER", String(POWER_URL_BASE) + day + "rtfuelmix.csv", csv, "bytes=-700")) return;
+  HttpRequest req("POWER", String(POWER_URL_BASE) + day + "rtfuelmix.csv");
+  req.range = "bytes=-700";
+  if (!fetchText(req, csv)) return;
 
   struct { const char *name; float mw; } fuel[] = {
     {"GAS/OIL", 0}, {"NUCLEAR", 0}, {"HYDRO", 0}, {"WIND", 0}, {"OTHER", 0}};

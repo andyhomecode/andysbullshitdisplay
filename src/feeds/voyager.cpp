@@ -27,7 +27,7 @@ static void fetchVoyager() {
   strftime(to, sizeof(to), "%Y-%m-%d", &t);
 
   String body;
-  if (!fetchText("VOYAGER", String(VOYAGER_URL "&START_TIME=%27") + from + "%27&STOP_TIME=%27" + to + "%27", body)) return;
+  if (!fetchText({"VOYAGER", String(VOYAGER_URL "&START_TIME=%27") + from + "%27&STOP_TIME=%27" + to + "%27"}, body)) return;
   int at = body.indexOf("$$SOE");
   float au = 0, mins = 0;
   // " 2026-Dec-16 00:00, , , 173.448221247231, 13.7960835,  1442.52486917,"

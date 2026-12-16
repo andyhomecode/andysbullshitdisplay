@@ -19,7 +19,7 @@ static int     g_volcanoCount = 0;
 
 static void fetchVolcanoes() {
   JsonDocument doc;
-  if (!fetchJson("VOLCANO", VOLCANO_URL, doc)) return;
+  if (!fetchJson({"VOLCANO", VOLCANO_URL}, doc)) return;
   int n = 0;
   for (JsonObjectConst v : doc.as<JsonArrayConst>()) {
     if (n == VOLCANO_MAX) break;

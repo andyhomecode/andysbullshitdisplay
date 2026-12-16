@@ -46,7 +46,7 @@ static String dsnCraftName(const String &code) {
 
 static void fetchDsn() {
   String xml;
-  if (!fetchText("DSN", DSN_URL, xml)) return;
+  if (!fetchText({"DSN", DSN_URL}, xml)) return;
   g_dsnCount = 0;
   const char *site = "";
   for (int at = xml.indexOf('<'); at >= 0; at = xml.indexOf('<', at + 1)) {

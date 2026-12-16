@@ -22,27 +22,16 @@ struct Launch {
 static Launch g_launch;
 
 static void fetchLaunch() {
-  progBegin();
-  String payload;
-  if (!httpGet("LAUNCH", LAUNCH_URL, payload)) {
-    progEnd('X');
-    return;
-  }
   JsonDocument filter;
   filter["results"][0]["name"] = true;
   filter["results"][0]["net"]  = true;
   JsonDocument doc;
-  if (deserializeJson(doc, payload, DeserializationOption::Filter(filter))) {
-    Serial.println("LAUNCH JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"LAUNCH", LAUNCH_URL}, doc, &filter)) return;
 
   JsonObject r = doc["results"][0];
   String name  = asciiFold(String(r["name"] | ""));
   long   net   = isoToEpoch(r["net"] | "");
   if (!name.length() || !net) {
-    progEnd('0');
     return;  // keep the last one
   }
   int bar = name.indexOf(" | ");
@@ -53,7 +42,6 @@ static void fetchLaunch() {
   g_launch.net   = net;
   g_launch.valid = true;
   Serial.printf("LAUNCH: %s / %s at %ld\n", g_launch.rocket.c_str(), g_launch.mission.c_str(), net);
-  progEnd('*');
 }
 
 // Hidden once it's an hour past liftoff, until the next fetch moves on.

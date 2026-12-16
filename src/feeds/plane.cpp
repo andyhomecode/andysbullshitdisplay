@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 #include "feeds/aircraft_names.h"
 
 //   __ _  __| |___    | |__
@@ -46,32 +45,12 @@ static Plane g_plane;
 // false (and shows nothing) on any HTTP or JSON trouble: a missing plane must
 // never take the subway clock down with it.
 static bool fetchNorthernmostPlane(Plane &out) {
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);            // adsb.lol 403s a generic UA
-  http.setConnectTimeout(4000);
-  http.setTimeout(4000);
-  http.begin(String(ADSB_URL_BASE) + ADSB_LAT + "/" + ADSB_LON + "/" + ADSB_RADIUS_NM);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("ADS-B HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return false;
-  }
-  String payload = http.getString();
-  http.end();
-
   JsonDocument doc;
-  if (deserializeJson(doc, payload)) {
-    Serial.println("ADS-B JSON parse error");
-    progEnd('X');
-    return false;
-  }
+  String url = String(ADSB_URL_BASE) + ADSB_LAT + "/" + ADSB_LON + "/" + ADSB_RADIUS_NM;
+  if (!fetchJson({"ADS-B", url, 4000}, doc)) return false;
 
   JsonArray ac = doc["ac"];
-  if (ac.isNull()) { progEnd('0'); return false; }
+  if (ac.isNull()) return false;
 
   float bestLat = -1000;
   JsonObject best;
@@ -93,12 +72,12 @@ static bool fetchNorthernmostPlane(Plane &out) {
       best = a;
     }
   }
-  if (best.isNull()) { progEnd('0'); return false; }
+  if (best.isNull()) return false;
 
   String cs = String(best["flight"] | "");
   cs.trim();
   if (cs.startsWith(".")) cs = cs.substring(1);  // ".N199UW" -> "N199UW"
-  if (cs.isEmpty()) { progEnd('0'); return false; }
+  if (cs.isEmpty()) return false;
 
   long alt = best["alt_baro"] | 0L;
   if (alt <= 0) alt = best["alt_geom"] | 0L;
@@ -109,7 +88,6 @@ static bool fetchNorthernmostPlane(Plane &out) {
   out.altFt    = alt;
   out.lat      = best["lat"] | 0.0f;
   out.lon      = best["lon"] | 0.0f;
-  progEnd('*');
   return true;
 }
 
@@ -139,55 +117,42 @@ static void lookupRoute(Plane &p) {
   }
   if (p.airline.isEmpty()) p.airline = "Unknown";
 
-  progBegin();
-
   char body[96];
   snprintf(body, sizeof(body),
            "{\"planes\":[{\"callsign\":\"%s\",\"lat\":%.4f,\"lng\":%.4f}]}",
            p.callsign.c_str(), p.lat, p.lon);
 
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(4000);
-  http.begin(ROUTE_URL);
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("Referer", ROUTE_REFERER);   // routeset 201s empty without this
-  int code = http.POST((uint8_t *)body, strlen(body));
-  char pc = 'X';
+  HttpRequest req("ROUTE", ROUTE_URL, 4000);
+  req.contentType = "application/json";
+  req.header      = "Referer";      // routeset 201s empty without this
+  req.headerValue = ROUTE_REFERER;
+  req.body        = body;
+  String reply;
+  if (!fetchText(req, reply)) return;  // try again next pass
 
-  if (code == HTTP_CODE_OK) {                 // 201 == the Referer gate rejected us
-    p.routeChecked = true;
-    pc = '0';
-    JsonDocument doc;
-    if (!deserializeJson(doc, http.getString()) && (doc[0]["plausible"] | false)) {
-      JsonArrayConst aps = doc[0]["_airports"];
-      bool lgaFound = false;
-      for (int i = aps.size() - 1; i >= 0; i--) {
-        if (airportIsLGA(aps[i])) { lgaFound = true; break; }
-      }
-      if (!lgaFound) {
-        p.confirmedNotLGA = true;  // plausible route, but not headed to LGA
-      } else {
-        // walk back from the end to the last LGA entry that has a predecessor
-        for (int i = aps.size() - 1; i >= 1; i--) {
-          if (!airportIsLGA(aps[i])) continue;
-          JsonObjectConst from = aps[i - 1];
-          String fi = String(from["iata"] | "");
-          if (fi.isEmpty()) break;
-          String fc = String(from["location"] | "");
-          p.origin = fc.isEmpty() ? fi : (fi + " " + fc);
-          p.origin.toUpperCase();
-          pc = '*';
-          break;
-        }
-      }
-    }
-  } else {
-    Serial.printf("route HTTP %d (will retry)\n", code);
+  p.routeChecked = true;
+  JsonDocument doc;
+  if (deserializeJson(doc, reply) || !(doc[0]["plausible"] | false)) return;
+  JsonArrayConst aps = doc[0]["_airports"];
+  bool lgaFound = false;
+  for (int i = aps.size() - 1; i >= 0; i--) {
+    if (airportIsLGA(aps[i])) { lgaFound = true; break; }
   }
-  http.end();
-  progEnd(pc);
+  if (!lgaFound) {
+    p.confirmedNotLGA = true;  // plausible route, but not headed to LGA
+    return;
+  }
+  // walk back from the end to the last LGA entry that has a predecessor
+  for (int i = aps.size() - 1; i >= 1; i--) {
+    if (!airportIsLGA(aps[i])) continue;
+    JsonObjectConst from = aps[i - 1];
+    String fi = String(from["iata"] | "");
+    if (fi.isEmpty()) break;
+    String fc = String(from["location"] | "");
+    p.origin = fc.isEmpty() ? fi : (fi + " " + fc);
+    p.origin.toUpperCase();
+    break;
+  }
 }
 
 static void fetchPlane() {

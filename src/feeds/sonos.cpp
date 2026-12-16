@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 #include <WiFiUdp.h>    // SSDP, to find the speakers
 
 //  ____
@@ -62,24 +61,16 @@ static String sonosFind() {
 static bool sonosSoap(const String &ip, const char *path, const char *service,
                const char *action, const char *args, String &out) {
   String urn = String("urn:schemas-upnp-org:service:") + service + ":1";
-  HTTPClient http;
-  http.setConnectTimeout(1500);
-  http.setTimeout(2000);
-  http.begin("http://" + ip + ":1400" + path);
-  http.addHeader("Content-Type", "text/xml; charset=\"utf-8\"");
-  http.addHeader("SOAPACTION", "\"" + urn + "#" + action + "\"");
-  int code = http.POST(String("<?xml version=\"1.0\"?>"
+  HttpRequest req(action, "http://" + ip + ":1400" + path, 2000);
+  req.connectMs   = 1500;
+  req.contentType = "text/xml; charset=\"utf-8\"";
+  req.header      = "SOAPACTION";
+  req.headerValue = "\"" + urn + "#" + action + "\"";
+  req.body = String("<?xml version=\"1.0\"?>"
       "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
       "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body><u:") +
-      action + " xmlns:u=\"" + urn + "\">" + args + "</u:" + action + "></s:Body></s:Envelope>");
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("SONOS %s HTTP %d\n", action, code);
-    http.end();
-    return false;
-  }
-  out = http.getString();
-  http.end();
-  return true;
+      action + " xmlns:u=\"" + urn + "\">" + args + "</u:" + action + "></s:Body></s:Envelope>";
+  return fetchText(req, out);
 }
 
 // The lead speaker's IP for the group holding one of SONOS_ROOMS, from the
@@ -125,44 +116,20 @@ static String sonosCleanTitle(String t) {
 // episode's; the feed's first title is the show's. False if the feed didn't
 // load; `episode` stays empty if it loaded but the episode wasn't near the top.
 static bool nprEpisode(const String &showId, const String &episodeId, String &show, String &episode) {
-  HTTPClient http;
-  http.useHTTP10(true);  // a plain body, no chunk-size lines mixed in
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(5000);
-  http.begin(NPR_FEED_URL_BASE + showId + "/podcast.xml");
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("NPR FEED HTTP %d\n", code);
-    http.end();
-    return false;
-  }
-
-  WiFiClient *stream = http.getStreamPtr();
   String buf, title;
   show = "";
   episode = "";
-  char chunk[257];
-  size_t total = 0;
-  unsigned long start = millis();
-  while (!episode.length() && (http.connected() || stream->available()) &&
-         total < NPR_FEED_MAX_BYTES && millis() - start < 8000) {
-    size_t avail = stream->available();
-    if (avail == 0) { delay(1); continue; }
-    if (avail > sizeof(chunk) - 1) avail = sizeof(chunk) - 1;
-    size_t got = stream->readBytes(chunk, avail);
-    chunk[got] = '\0';
-    total += got;
+  HttpRequest req("NPR FEED", NPR_FEED_URL_BASE + showId + "/podcast.xml");
+  bool loaded = fetchChunks(req, NPR_FEED_MAX_BYTES, [&](const char *chunk) {
     buf += chunk;
-
     for (;;) {
       int t0 = buf.indexOf("<title>");
       int id = buf.indexOf(episodeId);
-      if (id >= 0 && (t0 < 0 || id < t0)) { episode = title; break; }
+      if (id >= 0 && (t0 < 0 || id < t0)) { episode = title; return episode.isEmpty(); }
       int t1 = t0 < 0 ? -1 : buf.indexOf("</title>", t0);
       if (t1 < 0) {  // no whole title buffered yet: keep enough to finish a split match
         buf.remove(0, t0 >= 0 ? t0 : max(0, (int)buf.length() - 64));
-        break;
+        return true;
       }
       title = buf.substring(t0 + 7, t1);
       title.replace("<![CDATA[", "");
@@ -171,8 +138,8 @@ static bool nprEpisode(const String &showId, const String &episodeId, String &sh
       if (!show.length()) show = title;
       buf.remove(0, t1 + 8);
     }
-  }
-  http.end();
+  });
+  if (!loaded) return false;
 
   show.replace(" from NPR", "");  // "Up First from NPR"
   Serial.printf("NPR FEED %s: %s / %s\n", showId.c_str(), show.c_str(),
@@ -208,46 +175,35 @@ static void fetchSonos() {
   g_sonos.valid = false;
   if (!g_sonosIp.length() && !findTimer.due(SONOS_FIND_MS)) return;
 
-  progBegin();
   if (!g_sonosIp.length()) {
+    progBegin();
     g_sonosIp = sonosFind();
+    progEnd();
     Serial.printf("SONOS: found %s\n", g_sonosIp.length() ? g_sonosIp.c_str() : "nothing");
-    if (!g_sonosIp.length()) {
-      progEnd('X');
-      return;
-    }
+    if (!g_sonosIp.length()) return;
   }
 
   String resp;
   if (!sonosSoap(g_sonosIp, "/ZoneGroupTopology/Control", "ZoneGroupTopology",
                  "GetZoneGroupState", "", resp)) {
     g_sonosIp = "";  // gone or moved -- search again
-    progEnd('X');
     return;
   }
   String lead = sonosLeadIp(xmlUnescape(xmlTag(resp, "ZoneGroupState")));
   if (!lead.length()) {
     Serial.println("SONOS: room not found");
-    progEnd('0');
     return;
   }
 
   const char *AVT = "/MediaRenderer/AVTransport/Control";
   const char *ID0 = "<InstanceID>0</InstanceID>";
-  if (!sonosSoap(lead, AVT, "AVTransport", "GetTransportInfo", ID0, resp)) {
-    progEnd('X');
-    return;
-  }
+  if (!sonosSoap(lead, AVT, "AVTransport", "GetTransportInfo", ID0, resp)) return;
   String state = xmlTag(resp, "CurrentTransportState");
   if (state != "PLAYING") {
     Serial.printf("SONOS: %s\n", state.c_str());
-    progEnd('0');
     return;
   }
-  if (!sonosSoap(lead, AVT, "AVTransport", "GetPositionInfo", ID0, resp)) {
-    progEnd('X');
-    return;
-  }
+  if (!sonosSoap(lead, AVT, "AVTransport", "GetPositionInfo", ID0, resp)) return;
 
   String uri    = xmlUnescape(xmlTag(resp, "TrackURI"));
   String meta   = xmlUnescape(xmlTag(resp, "TrackMetaData"));
@@ -273,7 +229,6 @@ static void fetchSonos() {
   np.valid = np.who.length() || np.what.length();
   g_sonos = np;
   Serial.printf("SONOS: %s / %s\n", np.who.c_str(), np.what.c_str());
-  progEnd(np.valid ? '*' : '0');
 }
 
 // PLAYING, then who (artist / show) and what (song / episode).

@@ -44,7 +44,7 @@ static void fetch311() {
   char since[16];
   strftime(since, sizeof(since), "%Y-%m-%d", &t);
   JsonDocument doc;
-  if (!fetchJson("311", String(C311_URL) + since + "%27", doc)) return;
+  if (!fetchJson({"311", String(C311_URL) + since + "%27"}, doc)) return;
   int n = 0;
   for (JsonObjectConst c : doc.as<JsonArrayConst>()) {
     if (n == C311_MAX) break;

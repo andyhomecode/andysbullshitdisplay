@@ -1,5 +1,4 @@
 #include "feeds/feed.h"
-#include <HTTPClient.h>
 
 //  _____ _     _
 // |_   _(_) __| | ___
@@ -32,34 +31,13 @@ static TideEvent g_tides[TIDE_MAX_EVENTS];
 static int       g_tideCount = 0;
 
 static void fetchTide() {
-  progBegin();
-
-  HTTPClient http;
-  http.setUserAgent(USER_AGENT);
-  http.setConnectTimeout(4000);
-  http.setTimeout(6000);
-  http.begin(TIDE_URL);
-  int code = http.GET();
-  if (code != HTTP_CODE_OK) {
-    Serial.printf("TIDE HTTP %d\n", code);
-    http.end();
-    progEnd('X');
-    return;
-  }
-  String payload = http.getString();
-  http.end();
-
   JsonDocument filter;
   filter["predictions"][0]["t"]    = true;
   filter["predictions"][0]["v"]    = true;
   filter["predictions"][0]["type"] = true;
 
   JsonDocument doc;
-  if (deserializeJson(doc, payload, DeserializationOption::Filter(filter))) {
-    Serial.println("TIDE JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"TIDE", TIDE_URL, 6000}, doc, &filter)) return;
 
   g_tideCount = 0;
   for (JsonObject p : doc["predictions"].as<JsonArray>()) {
@@ -74,7 +52,6 @@ static void fetchTide() {
     g_tideCount++;
   }
   Serial.printf("TIDE: %d predictions\n", g_tideCount);
-  progEnd(g_tideCount > 0 ? '*' : '0');
 }
 
 static bool showTide(long nowEpoch) {

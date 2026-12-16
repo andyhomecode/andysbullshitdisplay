@@ -23,22 +23,11 @@ static void fetchAir() {
   static RefetchTimer timer;
   if (!timer.due(AIR_REFETCH_MS)) return;
 
-  progBegin();
-  String payload;
-  if (!httpGet("AIR", AIR_URL, payload)) {
-    progEnd('X');
-    return;
-  }
   JsonDocument doc;
-  if (deserializeJson(doc, payload) || doc["current"]["us_aqi"].isNull()) {
-    Serial.println("AIR JSON parse error");
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"AIR", AIR_URL}, doc) || doc["current"]["us_aqi"].isNull()) return;
   g_air.aqi = doc["current"]["us_aqi"];
   g_air.uv  = doc["current"]["uv_index"] | -1.0f;
   Serial.printf("AIR: AQI %d, UV %.1f\n", g_air.aqi, g_air.uv);
-  progEnd('*');
 }
 
 static const char *aqiText(int aqi) {

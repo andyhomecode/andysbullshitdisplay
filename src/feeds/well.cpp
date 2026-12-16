@@ -29,13 +29,8 @@ static void fetchWellStats(int month, int day) {
   g_well.statsDay = 0;
   char range[48];
   snprintf(range, sizeof(range), "&start_date=%02d-%02d&end_date=%02d-%02d", month, day, month, day);
-  progBegin();
-  String payload;
   JsonDocument doc;
-  if (!httpGet("WELL STATS", WELL_STATS_URL + String(range), payload) || deserializeJson(doc, payload)) {
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"WELL STATS", WELL_STATS_URL + String(range)}, doc)) return;
   float mean = 0, lo = 0, hi = 0;
   for (JsonObjectConst v : doc["features"][0]["properties"]["data"][0]["values"].as<JsonArrayConst>()) {
     String kind = v["computation"] | "";
@@ -51,17 +46,11 @@ static void fetchWellStats(int month, int day) {
     g_well.statsDay   = month * 100 + day;
   }
   Serial.printf("WELL STATS: mean %.2f, %.2f to %.2f\n", mean, g_well.shallowest, g_well.deepest);
-  progEnd(g_well.statsDay ? '*' : '0');
 }
 
 static void fetchWell() {
-  progBegin();
-  String payload;
   JsonDocument doc;
-  if (!httpGet("WELL", WELL_NOW_URL, payload) || deserializeJson(doc, payload)) {
-    progEnd('X');
-    return;
-  }
+  if (!fetchJson({"WELL", WELL_NOW_URL}, doc)) return;
   JsonObjectConst r = doc["features"][0]["properties"];
   const char *v = r["value"] | "";  // a string: "22.43"
   if (v[0]) {                       // a missing reading keeps the last one
@@ -69,7 +58,6 @@ static void fetchWell() {
     g_well.readAt = isoToEpoch(r["time"] | "");
   }
   Serial.printf("WELL: %s\n", v[0] ? v : "(none)");
-  progEnd(v[0] ? '*' : '0');
 
   time_t now = time(nullptr);
   if (now < CLOCK_VALID) return;  // no clock -> no date to compare with
