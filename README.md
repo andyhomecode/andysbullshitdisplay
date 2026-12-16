@@ -163,6 +163,9 @@ Waaaay too much info to be useful on a 8-character display, but why not.
 - **Air / UV**: AQI and what it means, blinking once it's unhealthy; UV
   index only when it's 6 (high) or more.
 - **Water**: harbor water temperature at The Battery.
+- **Well**: `N.P. WELL`, the groundwater level at SUNY New Paltz in feet (`-22.43`), then feet over or
+  under the mean for the date (`_+02.76_`; the bars are the mean, so they're on top when it's
+  under), then `RECORD HIGH` / `LOW` if it is one. `DEMO_WELL` plays it at boot.
 - **Launch**: the next rocket launch anywhere — mission, rocket, `T-5h12m`.
 - **Asteroid**: the closest flyby in the next week — name, size, miss
   distance, when.
@@ -597,6 +600,9 @@ More pictures coming
   forecast and air-quality APIs — free, no key, ~400 bytes each.
 - **Water temperature**: the same NOAA CO-OPS API as tides,
   `product=water_temperature`.
+- **Well**: [USGS Water Data](https://api.waterdata.usgs.gov/docs/), site
+  `USGS-414429074052001` — free, no key, 50 requests an hour. `latest-continuous` for the
+  depth every 30 min, the statistics API (beta) once a day for the date's mean and extremes.
 - **Launches**: [`ll.thespacedevs.com/2.3.0/launches/upcoming/`](https://thespacedevs.com/llapi)
   — free tier is 15 requests an hour, so it's polled hourly.
 - **Asteroids**: [`ssd-api.jpl.nasa.gov/cad.api`](https://ssd-api.jpl.nasa.gov/doc/cad.html)
@@ -679,6 +685,9 @@ This project is open-source. See the original repository for licensing details.
 Feel free to submit issues or pull requests for improvements!
 
 ## Version
+ - version 9.1
+ - Dec 16, 2026
+ - New Paltz well feed: groundwater level, feet over or under the mean for the date, and record highs and lows.
  - version 9.0
  - Dec 16, 2026
  - ntfy messages: the latest one posted to your topic shows every cycle for 12h; urgent ones blink as an alert for 1h.

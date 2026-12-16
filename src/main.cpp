@@ -331,8 +331,12 @@ bool g_wifiConnected = false;  // global variable to show WiFi state
 // ASCII font table is file-static, so borrow it through writeDigitAscii().
 Adafruit_AlphaNum4 g_fontLookup = Adafruit_AlphaNum4();
 
+// Set on a character to light its column's decimal point too -- see foldDots().
+#define CHAR_DP 0x80
+
 // 14-segment bitmask for one character, including the direction-arrow glyphs.
 uint16_t glyphFor(char c) {
+  if (c & CHAR_DP) return glyphFor(c & ~CHAR_DP) | ALPHANUM_SEG_DP;
   if (c == GLYPH_DOWN_CH) return GLYPH_DOWN;
   if (c == GLYPH_UP_CH)   return GLYPH_UP;
   if (c == GLYPH_TOP_CH)  return GLYPH_TOP;
@@ -343,6 +347,18 @@ uint16_t glyphFor(char c) {
   if (c == GLYPH_DOORS_CH)      return GLYPH_DOORS;
   g_fontLookup.writeDigitAscii(0, c);
   return g_fontLookup.displaybuffer[0];
+}
+
+// Moves each '.' onto the column of the character before it, so "N.P. WELL"
+// takes 7 columns instead of 9.
+String foldDots(const String &s) {
+  String out;
+  for (unsigned int i = 0; i < s.length(); i++) {
+    int last = (int)out.length() - 1;
+    if (s[i] == '.' && last >= 0 && !(out[last] & CHAR_DP)) out.setCharAt(last, out[last] | CHAR_DP);
+    else out += s[i];
+  }
+  return out;
 }
 
 // Raw segment bitmasks for all 8 columns -> both backpacks (columns 0-3 on
@@ -708,7 +724,8 @@ void noiseMorph(const String &from, const String &to, int dotCol,
     float p = (float)s / steps;  // 0 -> 1: how far toward `to`
     for (int i = 0; i < 8; i++) {
       segs[i] = (a[i] & randomSegs(1 - p)) | (b[i] & randomSegs(p)) |
-                randomSegs(p * (1 - p) * 1.4f);
+                randomSegs(p * (1 - p) * 1.4f) |
+                ((p < 0.5f ? a[i] : b[i]) & ALPHANUM_SEG_DP);
       if (i == dotCol) segs[i] |= ALPHANUM_SEG_DP;
     }
     writeSegs(segs);
@@ -772,9 +789,10 @@ void shutterMorph(const String &from, const String &to, bool up, int stepMs = 40
 
 // Pistons: in each column a lit row rises from the bottom bar to the top,
 // over `from` and with `to` coming up beneath it. Each column's piston starts
-// at startStep[i] (in steps), so they ripple across.
+// at startStep[i] (in steps), so they ripple across. up=false drops them from
+// the top bar instead.
 void pistonMorph(const String &from, const String &to, const int startStep[8],
-                 int stepMs = 30) {
+                 int stepMs = 30, bool up = true) {
   uint16_t a[8], b[8], segs[8];
   glyphsOf(from, a);
   glyphsOf(to, b);
@@ -786,9 +804,9 @@ void pistonMorph(const String &from, const String &to, const int startStep[8],
       if (row < 0)       segs[i] = a[i];
       else if (row >= 5) segs[i] = b[i];
       else {
-        segs[i] = SEG_ROWS[row];
+        segs[i] = 0;
         for (int r = 0; r < 5; r++)
-          if (r != row) segs[i] |= (r < row ? b[i] : a[i]) & SEG_ROWS[r];
+          segs[i] |= (r < row ? b[i] : r == row ? SEG_ALL : a[i]) & SEG_ROWS[up ? r : 4 - r];
       }
     }
     writeSegs(segs);
@@ -809,6 +827,13 @@ void pistons(const String &from, const String &to, int order) {
     }
   }
   pistonMorph(from, to, start);
+}
+
+// One lit row sweeps up (or down) the whole display, `to` behind it and `from`
+// still ahead: every piston at once.
+void wipeVertical(const String &from, const String &to, bool up, int stepMs = 70) {
+  const int together[8] = {0};
+  pistonMorph(from, to, together, stepMs, up);
 }
 
 // A bar two slices wide sweeps across, `to` behind it and `from` still ahead.
@@ -4043,6 +4068,126 @@ bool showWater(long) {
 }
 
 
+// __        __   _ _
+// \ \      / /__| | |
+//  \ \ /\ / / _ \ | |
+//   \ V  V /  __/ | |
+//    \_/\_/ \___|_|_|
+//
+// Groundwater in USGS's monitoring well at SUNY New Paltz (U-1620), in feet
+// below the land surface, against the history for today's date: the mean,
+// shallowest and deepest daily means, 2004 on. Free, no key, 50 requests an
+// hour. A reading is taken every 15 min and posted about hourly. The statistics
+// API is in beta. (The older waterservices.usgs.gov shuts down Feb 2027.)
+#define WELL_SITE       "USGS-414429074052001"
+#define WELL_NOW_URL    "https://api.waterdata.usgs.gov/ogcapi/v1/collections/latest-continuous/items?f=json&parameter_code=72019&properties=time,value&skipGeometry=true&monitoring_location_id=" WELL_SITE
+#define WELL_STATS_URL  "https://api.waterdata.usgs.gov/statistics/v0/observationNormals?parameter_code=72019&computation_type=arithmetic_mean&computation_type=minimum&computation_type=maximum&monitoring_location_id=" WELL_SITE
+#define WELL_REFETCH_MS 1800000        // 30 min
+#define WELL_MAX_AGE_S  (24L * 3600)   // ignore a reading older than this
+
+// Boot-time demo, once Wi-Fi's up: the live reading, then a made-up record low.
+#define DEMO_WELL 0
+
+struct Well {
+  float depth = -1;         // ft below the surface; -1 = no reading
+  long  readAt = 0;         // UTC epoch
+  int   statsDay = 0;       // month * 100 + day the three below are for; 0 = none
+  float mean = 0, shallowest = 0, deepest = 0;
+};
+Well g_well;
+
+void fetchWellStats(int month, int day) {
+  g_well.statsDay = 0;
+  char range[48];
+  snprintf(range, sizeof(range), "&start_date=%02d-%02d&end_date=%02d-%02d", month, day, month, day);
+  progBegin();
+  String payload;
+  JsonDocument doc;
+  if (!httpGet("WELL STATS", WELL_STATS_URL + String(range), payload) || deserializeJson(doc, payload)) {
+    progEnd('X');
+    return;
+  }
+  float mean = 0, lo = 0, hi = 0;
+  for (JsonObjectConst v : doc["features"][0]["properties"]["data"][0]["values"].as<JsonArrayConst>()) {
+    String kind = v["computation"] | "";
+    float  ft   = atof(v["value"] | "0");  // a string: "25.19"
+    if (kind == "arithmetic_mean") mean = ft;
+    if (kind == "minimum") lo = ft;
+    if (kind == "maximum") hi = ft;
+  }
+  if (mean > 0 && lo > 0 && hi > 0) {
+    g_well.mean       = mean;
+    g_well.shallowest = min(lo, hi);  // USGS calls the highest water, not the biggest depth, "maximum"
+    g_well.deepest    = max(lo, hi);
+    g_well.statsDay   = month * 100 + day;
+  }
+  Serial.printf("WELL STATS: mean %.2f, %.2f to %.2f\n", mean, g_well.shallowest, g_well.deepest);
+  progEnd(g_well.statsDay ? '*' : '0');
+}
+
+void fetchWell() {
+  progBegin();
+  String payload;
+  JsonDocument doc;
+  if (!httpGet("WELL", WELL_NOW_URL, payload) || deserializeJson(doc, payload)) {
+    progEnd('X');
+    return;
+  }
+  JsonObjectConst r = doc["features"][0]["properties"];
+  const char *v = r["value"] | "";  // a string: "22.43"
+  if (v[0]) {                       // a missing reading keeps the last one
+    g_well.depth  = atof(v);
+    g_well.readAt = isoToEpoch(r["time"] | "");
+  }
+  Serial.printf("WELL: %s\n", v[0] ? v : "(none)");
+  progEnd(v[0] ? '*' : '0');
+
+  time_t now = time(nullptr);
+  if (now < 1700000000L) return;  // no clock -> no date to compare with
+  struct tm t;
+  localtime_r(&now, &t);
+  if (g_well.statsDay != (t.tm_mon + 1) * 100 + t.tm_mday) fetchWellStats(t.tm_mon + 1, t.tm_mday);
+}
+
+bool hasWell() {
+  return g_well.depth > 0 && (long)time(nullptr) - g_well.readAt < WELL_MAX_AGE_S;
+}
+
+// N.P. WELL, the water level, then how far it is from the mean for the date,
+// with the mean drawn as a line at each end: under the number when the water's
+// over it, above when it's under. RECORD HIGH wipes up, RECORD LOW down. The
+// name comes round again at the end.
+bool showWell(long) {
+  if (!hasWell()) return false;
+  const Well &w = g_well;
+  String name = center8(foldDots("N.P. WELL"));
+  showHeader(name);
+
+  char buf[16];
+  snprintf(buf, sizeof(buf), " -%05.2f", w.depth);  // the space lines the digits up with the next frame
+  showFrame(buf, 4000);
+
+  if (w.statsDay) {
+    float over = w.mean - w.depth;  // + = more water than usual
+    char  line = over >= 0 ? '_' : GLYPH_TOP_CH;
+    snprintf(buf, sizeof(buf), "%c%+06.2f%c", line, over, line);
+    showFrame(buf, 5000);
+
+    bool high = w.depth < w.shallowest, low = w.depth > w.deepest;
+    if (high || low) {
+      for (const char *word : {"RECORD", high ? "HIGH" : "LOW"}) {
+        String next = center8(word);
+        wipeVertical(g_frame, next, high);
+        g_frame = next;
+        delay(1200);
+      }
+    }
+  }
+  showFrame(name, 1500);
+  return true;
+}
+
+
 //  _____     _
 // |_   _|__ | | ___   _  ___
 //   | |/ _ \| |/ / | | |/ _ \
@@ -5706,7 +5851,7 @@ void setup() {
   // title screen
   showText("github.com/andyhomecode/ads-b-esp32");
   showText("Andy's Bullshit Display");
-  showText(" V 9.0");
+  showText(" V 9.1");
 #if DEMO_TRANSITIONS
   demoTransitions();
 #endif
@@ -5751,6 +5896,14 @@ void setup() {
     // so this doesn't touch anything upstream that already assumes UTC.
     setenv("TZ", "EST5EDT,M3.2.0,M11.1.0", 1);
     tzset();
+
+#if DEMO_WELL
+    fetchWell();
+    showWell(0);
+    g_well.depth = g_well.deepest + 1;
+    showWell(0);
+    g_well = Well();
+#endif
   } else {
     g_wifiConnected = false;
   }
@@ -5807,6 +5960,7 @@ const Feed FEEDS[] = {
   { 3,  "moon",        showMoonPhase,  [] { return true; },                       nullptr,         0 },
   { 3,  "tide",        showTide,       [] { return g_tideCount > 0; },            fetchTide,       TIDE_REFETCH_MS },
   { 2,  "water",       showWater,      [] { return g_waterF > -100; },            fetchWater,      WATER_REFETCH_MS },
+  { 2,  "well",        showWell,       hasWell,                                   fetchWell,       WELL_REFETCH_MS },
   { 6,  "iss",         showIss,        [] { return g_issOverhead; },              fetchIss,        ISS_REFETCH_MS },
   { 5,  "hurricane",   showHurricane,  [] { return g_hurricane.valid; },          fetchHurricane,  NHC_REFETCH_MS },
   { 3,  "launch",      showLaunch,     hasLaunch,                                 fetchLaunch,     LAUNCH_REFETCH_MS },
