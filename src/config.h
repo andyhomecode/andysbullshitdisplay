@@ -13,7 +13,7 @@
 //
 // Keys go in include/secrets.h, never here -- this file is on GitHub.
 
-#define VERSION "10.2"
+#define VERSION "10.3"
 
 // What it calls itself, to the sites it asks for data (some refuse to answer
 // strangers) and on the setup page. If you fork this, point them at your copy.
@@ -182,6 +182,7 @@ const char *const SONOS_ROOMS[] = { "Living Room", "Dining Room" };
 // In countdowns/. 0 turns one off.
 #define SHOW_RETIREMENT 1
 #define SHOW_GTA        1
+#define SHOW_CHRISTMAS  1    // every year, Dec 1 to 25
 #define SHOW_NEW_YEAR   1    // every year, Dec 26 to Jan 1
 
 // --- Demos ------------------------------------------------------------------------

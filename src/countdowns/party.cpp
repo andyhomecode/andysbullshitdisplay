@@ -38,3 +38,49 @@ void landRandomly(const String &to) {
   TRANSITIONS[random(NUM_TRANSITIONS)].run(g_frame, to);
   g_frame = to;
 }
+
+// "3 HRS", then "12 MIN".
+void landTimeLeft(long minutes) {
+  if (minutes >= 60) {
+    landRandomly(center8(String(minutes / 60) + (minutes < 120 ? " HR" : " HRS")));
+    delay(2000);
+  }
+  if (minutes % 60) {
+    landRandomly(center8(String(minutes % 60) + " MIN"));
+    delay(2000);
+  }
+}
+
+// Counts the last minutes by the clock, "2-41" down to TEN NINE EIGHT. It
+// doesn't come back until midnight, so nothing can talk over the big moment.
+void countToMidnight(const char *what) {
+  const char *const WORDS[] = {"ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN"};
+
+  long start = nowNyWallSec(time(nullptr));
+  long left = 86400 - start % 86400;
+  if (left > LAST_MINUTES * 60) left = 25;  // only a demo gets here early
+  long midnight = start + left;
+
+  String label = center8(what);
+  fadeBrightnessBoth(BRIGHT_FULL, 8);
+  landRandomly(label);
+  for (long shown = -1; (left = midnight - nowNyWallSec(time(nullptr))) > 0; delay(10)) {
+    if (left == shown) continue;
+    shown = left;
+    if (left <= 10) {
+      setBrightnessBoth(BRIGHT_FULL);
+      writeRawFrame(center8(WORDS[left - 1]));
+      delay(300);
+      fadeBrightnessBoth(BRIGHT_DIM, 30);
+    } else if (left > 20 && left % 20 < 2) {
+      writeRawFrame(label);  // what is it counting?
+      delay(200);
+    } else {
+      char t[8];
+      if (left >= 60) snprintf(t, sizeof(t), "%ld-%02ld", left / 60, left % 60);
+      else            snprintf(t, sizeof(t), "%ld", left);
+      writeRawFrame(center8(t));
+      delay(200);
+    }
+  }
+}

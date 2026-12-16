@@ -2,6 +2,10 @@
 
 The version number is `VERSION` in `src/config.h`.
 
+## 10.3 - Dec 16, 2026
+
+- Christmas, every year: days left from Dec 1, where Santa's got to on the 24th, the whole display from 8pm with a live count to midnight, and a party all Christmas Day.
+
 ## 10.2 - Dec 16, 2026
 
 - New Year's, every year: days left from Dec 26, the whole display from 8pm on the 31st, a live count to midnight, fireworks, and HAPPY NEW YEAR until 1am.

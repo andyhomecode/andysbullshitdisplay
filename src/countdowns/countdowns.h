@@ -2,8 +2,8 @@
 // Countdowns to one particular day, with as much fuss as the display can make.
 //
 // A countdown is a list of phases, in order: what to show until when. It's
-// over when the last one ends. Retirement and GTA VI are two to copy; New Year
-// comes back every year. To add one:
+// over when the last one ends. Retirement and GTA VI are two to copy; Christmas
+// and New Year come back every year. To add one:
 //   1. write countdowns/yours.cpp, ending in `const Countdown yours = {...};`
 //   2. declare it at the bottom of this file
 //   3. give it a row in feeds/schedule.cpp, and an on/off switch in config.h
@@ -38,6 +38,7 @@ const Phase *currentPhase(const Countdown &c, long nowEpoch);
 // When a phase ends, in localMinutes(). EVERY_YEAR means the year `now` is in.
 long phaseEnd(const Phase &p, long now);
 
+extern const Countdown christmasCountdown;   // christmas.cpp
 extern const Countdown newYearCountdown;     // new_year.cpp
 extern const Countdown retirementCountdown;  // retirement.cpp
 extern const Countdown gtaCountdown;         // gta.cpp
@@ -48,3 +49,8 @@ extern const Countdown gtaCountdown;         // gta.cpp
 void showParty(const char *const frames[], int n, const char *banner);
 // Lands `to` over whatever's showing through a random transition.
 void landRandomly(const String &to);
+// "3 HRS", then "12 MIN".
+void landTimeLeft(long minutes);
+// A live count to midnight, for a phase that starts LAST_MINUTES before it.
+#define LAST_MINUTES 3
+void countToMidnight(const char *what);

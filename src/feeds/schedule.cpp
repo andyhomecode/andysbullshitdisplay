@@ -9,6 +9,7 @@
 static const Countdown *const COUNTDOWNS[] = {
   &retirementCountdown,
   &gtaCountdown,
+  &christmasCountdown,
   &newYearCountdown,
 };
 

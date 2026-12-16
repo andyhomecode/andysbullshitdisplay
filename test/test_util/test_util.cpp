@@ -108,10 +108,27 @@ static void test_countdown_phases() {
   TEST_ASSERT_TRUE(currentPhase(c, isoToEpoch("2026-11-18T12:00:00-05:00")) == nullptr);
 }
 
-// Which of its phases New Year is in; -1 for none.
-static int newYearPhase(const char *iso) {
-  const Phase *p = currentPhase(newYearCountdown, isoToEpoch(iso));
-  return p ? p - newYearCountdown.phases : -1;
+// Which of its phases a countdown is in; -1 for none.
+static int phaseOf(const Countdown &c, const char *iso) {
+  const Phase *p = currentPhase(c, isoToEpoch(iso));
+  return p ? p - c.phases : -1;
+}
+static int newYearPhase(const char *iso)   { return phaseOf(newYearCountdown, iso); }
+static int christmasPhase(const char *iso) { return phaseOf(christmasCountdown, iso); }
+
+static void test_christmas() {
+  setenv("TZ", "EST5EDT,M3.2.0,M11.1.0", 1);
+  tzset();
+  TEST_ASSERT_EQUAL(-1, christmasPhase("2026-11-30T23:59:59-05:00"));
+  TEST_ASSERT_EQUAL(1, christmasPhase("2026-12-01T00:00:00-05:00"));
+  TEST_ASSERT_EQUAL(2, christmasPhase("2026-12-24T00:00:00-05:00"));
+  TEST_ASSERT_EQUAL(3, christmasPhase("2026-12-24T20:00:00-05:00"));
+  TEST_ASSERT_EQUAL(4, christmasPhase("2026-12-24T23:57:00-05:00"));
+  TEST_ASSERT_EQUAL(5, christmasPhase("2026-12-25T00:00:00-05:00"));
+  TEST_ASSERT_EQUAL(6, christmasPhase("2026-12-25T01:00:00-05:00"));
+  TEST_ASSERT_EQUAL(6, christmasPhase("2026-12-25T23:59:59-05:00"));
+  TEST_ASSERT_EQUAL(-1, christmasPhase("2026-12-26T00:00:00-05:00"));  // over to New Year
+  TEST_ASSERT_EQUAL(1, christmasPhase("2027-12-01T00:00:00-05:00"));
 }
 
 static void test_new_year() {
@@ -142,5 +159,6 @@ int main() {
   RUN_TEST(test_frames);
   RUN_TEST(test_countdown_phases);
   RUN_TEST(test_new_year);
+  RUN_TEST(test_christmas);
   return UNITY_END();
 }

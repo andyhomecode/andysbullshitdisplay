@@ -9,7 +9,6 @@
 // Every year, from the day after Christmas. From 8pm on the 31st it's the whole
 // display: hours and minutes left, then a live count for the last three
 // minutes, TEN NINE EIGHT, fireworks, and HAPPY NEW YEAR until 1am.
-#define LAST_MINUTES 3  // the live count; matches PHASES
 
 // The one coming up, or on Jan 1st the one that just did.
 static int newYear() {
@@ -75,14 +74,7 @@ static void showEve(long now) {
   landRandomly("NEW YEAR");
   arrowHighlight(g_frame, true);
   delay(900);
-  if (left >= 60) {
-    landRandomly(center8(String(left / 60) + (left < 120 ? " HR" : " HRS")));
-    delay(2000);
-  }
-  if (left % 60) {
-    landRandomly(center8(String(left % 60) + " MIN"));
-    delay(2000);
-  }
+  landTimeLeft(left);
   scrollAcross(EVE_BANNERS[random(sizeof(EVE_BANNERS) / sizeof(EVE_BANNERS[0]))]);
   g_frame = "        ";
 }
@@ -99,38 +91,9 @@ static void showHappy() {
   pulse();
 }
 
-// Counts the last minutes by the clock, "2-41" down to TEN NINE EIGHT, and
-// stays for the big moment: no alerts in between, so nothing can talk over it.
 static void showMidnight(long) {
   StayUp stayUp;
-  const char *const WORDS[] = {"ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN"};
-
-  long start = nowNyWallSec(time(nullptr));
-  long left = 86400 - start % 86400;
-  if (left > LAST_MINUTES * 60) left = 25;  // only a demo gets here early
-  long midnight = start + left;
-
-  fadeBrightnessBoth(BRIGHT_FULL, 8);
-  landRandomly("NEW YEAR");
-  for (long shown = -1; (left = midnight - nowNyWallSec(time(nullptr))) > 0; delay(10)) {
-    if (left == shown) continue;
-    shown = left;
-    if (left <= 10) {
-      setBrightnessBoth(BRIGHT_FULL);
-      writeRawFrame(center8(WORDS[left - 1]));
-      delay(300);
-      fadeBrightnessBoth(BRIGHT_DIM, 30);
-    } else if (left > 20 && left % 20 < 2) {
-      writeRawFrame("NEW YEAR");  // what is it counting?
-      delay(200);
-    } else {
-      char t[8];
-      if (left >= 60) snprintf(t, sizeof(t), "%ld-%02ld", left / 60, left % 60);
-      else            snprintf(t, sizeof(t), "%ld", left);
-      writeRawFrame(center8(t));
-      delay(200);
-    }
-  }
+  countToMidnight("NEW YEAR");
   fireworks(6);
   showHappy();
   fireworks(4);

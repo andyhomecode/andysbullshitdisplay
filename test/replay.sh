@@ -32,8 +32,12 @@ frames() {
   for at in 2026-12-27T12:00 2026-12-31T10:30 2027-01-01T09:00 2027-01-02T09:00; do
     "$PREVIEW" --seed 7 --at $at "new year"
   done
+  # Santa's route: not yet, just off, over Japan, over London
+  for at in 2026-12-16T13:00 2026-12-24T04:59 2026-12-24T05:00 2026-12-24T10:30 2026-12-24T19:59; do
+    "$PREVIEW" --seed 7 --at $at christmas
+  done
   echo "--- takeovers, with every alert there is in between"
-  for at in 2026-12-31T21:00 2026-12-31T23:59; do
+  for at in 2026-12-24T22:48 2026-12-24T23:59 2026-12-31T21:00 2026-12-31T23:59; do
     "$PREVIEW" --replay test/replies --at $at cycle
   done
 }

@@ -14,7 +14,7 @@ Waaaay too much info to be useful on a 8-character display, but why not.
 
 Every cycle, when there's something to say:
 
-- **Countdowns**: New Year's, Michele's retirement and Nate's GTA VI. Copy them or turn them off. On the big day, one can
+- **Countdowns**: Christmas, New Year's, Michele's retirement and Nate's GTA VI. Copy them or turn them off. On the big day, one can
   take over the whole display, and only stops for alerts.
 - **Alerts**: urgent ntfy messages, NWS weather alerts, NYC emergency alerts, big quakes near Tokyo,
   planes nearby squawking an emergency, and an aurora that could reach this far south. The tag
@@ -187,6 +187,10 @@ write your own. It's one file; see [CONTRIBUTING.md](CONTRIBUTING.md).
 tools/preview --list              # every feed
 tools/preview voyager "wx now"    # fetch and show a couple, as text
 tools/preview --play voyager      # ...animated, segments and all
+tools/preview cycle               # one whole pass, like the display does
+tools/preview --at 2026-12-31T23:59 "new year"    # pretend it's some other time
+tools/preview --sonos <speaker's IP> sonos        # Sonos needs to be told where to look
+tools/preview --help              # the rest
 ```
 
 It's the same code the board runs, with the LEDs and the Arduino libraries faked. Needs PlatformIO, a C++ compiler
