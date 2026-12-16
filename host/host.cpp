@@ -24,6 +24,7 @@ HostEsp    ESP;
 
 void HostSerial::printf(const char *fmt, ...) {
   if (!g_hostLog) return;
+  fflush(stdout);  // keep the log between the frames, not inside them
   va_list args;
   va_start(args, fmt);
   vfprintf(stderr, fmt, args);
