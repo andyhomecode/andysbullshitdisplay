@@ -76,6 +76,15 @@ tide
     2.3s  |       _-‾ TIDE ‾-_        |
     1.4s  |Low     |
     4.0s  |3-31pm 0.4ft|
+--- sonos: only the dining room playing, then both
+sonos
+    1.4s  |PLAYING |
+    4.0s  |The Dining Four|
+    6.0s  |We've Got a Few Options|
+sonos
+    1.4s  |PLAYING |
+    4.0s  |The Living Five|
+    3.2s  |Sofa Song|
 --- 2026-12-31T23:59
 season
     1.4s  | SEASON |

@@ -21,7 +21,7 @@ Every cycle, when there's something to say:
 - **ntfy messages**: the latest one sent to your [ntfy.sh](https://ntfy.sh) topic, for 12h.
   `curl -d "Dinner's ready" ntfy.sh/<topic>`, and `-H "Priority: urgent"` makes it an alert for an hour.
 - **Plane on approach**: the airliner about to land at LGA — flight, airline, type, altitude, origin.
-- **Sonos**: what's playing in the living room, asked of the speakers themselves.
+- **Sonos**: what's playing in the living or dining room, asked of the speakers themselves.
 
 Then three more, picked at random by weight from:
 

@@ -7,12 +7,13 @@
 //  ___) | (_) | | | | (_) \__ \
 // |____/ \___/|_| |_|\___/|___/
 //
-// What the Sonos in this room is playing, asked of the speakers themselves
-// over the LAN (UPnP SOAP on port 1400 -- no key, no cloud). Only a group's
-// lead speaker knows the track, and the lead is whichever one playback was
-// started from, so each fetch asks any speaker for the group layout, finds the
-// group holding one of SONOS_ROOMS, then asks its lead. That first speaker is
-// found by SSDP and kept until it stops answering.
+// What's playing in SONOS_ROOMS, asked of the speakers themselves over the LAN
+// (UPnP SOAP on port 1400 -- no key, no cloud). However the rooms are grouped,
+// only a group's lead speaker knows the track, and the lead is whichever one
+// playback was started from. So each fetch asks any speaker for the group
+// layout, then asks each room's lead in turn until one is playing: the first
+// room in the list wins. That first speaker is found by SSDP and kept until it
+// stops answering.
 //
 // Spotify and Sonos Radio send artist and title. NPR One sends only the audio
 // URL: a newscast just says so, and a podcast episode is looked up in NPR's
@@ -73,24 +74,21 @@ static bool sonosSoap(const String &ip, const char *path, const char *service,
   return fetchText(req, out);
 }
 
-// The lead speaker's IP for the group holding one of SONOS_ROOMS, from the
-// group layout: <ZoneGroup Coordinator="RINCON_..."> around members like
+// The IP of the lead speaker of the group that `room` is in, from the group
+// layout: <ZoneGroup Coordinator="RINCON_..."> around members like
 // <ZoneGroupMember UUID="RINCON_..." Location="http://192.168.1.20:1400/..." ZoneName="Desk">.
-static String sonosLeadIp(const String &layout) {
-  for (const char *room : SONOS_ROOMS) {
-    int m = layout.indexOf(String("ZoneName=\"") + room + "\"");
-    int g = m < 0 ? -1 : layout.lastIndexOf("<ZoneGroup ", m);
-    int c = g < 0 ? -1 : layout.indexOf("Coordinator=\"", g);
-    if (c < 0) continue;
-    c += 13;
-    String uuid = layout.substring(c, layout.indexOf('"', c));
-    int u = layout.indexOf("UUID=\"" + uuid + "\"", g);
-    int l = u < 0 ? -1 : layout.indexOf("Location=\"http://", u);
-    if (l < 0) continue;
-    l += 17;
-    return layout.substring(l, layout.indexOf(':', l));
-  }
-  return "";
+static String sonosLeadIp(const String &layout, const char *room) {
+  int m = layout.indexOf(String("ZoneName=\"") + room + "\"");
+  int g = m < 0 ? -1 : layout.lastIndexOf("<ZoneGroup ", m);
+  int c = g < 0 ? -1 : layout.indexOf("Coordinator=\"", g);
+  if (c < 0) return "";
+  c += 13;
+  String uuid = layout.substring(c, layout.indexOf('"', c));
+  int u = layout.indexOf("UUID=\"" + uuid + "\"", g);
+  int l = u < 0 ? -1 : layout.indexOf("Location=\"http://", u);
+  if (l < 0) return "";
+  l += 17;
+  return layout.substring(l, layout.indexOf(':', l));
 }
 
 // Drops the reissue tags streaming services tack on: "So Danco Samba -
@@ -170,6 +168,44 @@ static void sonosNpr(const String &uri, NowPlaying &np) {
   }
 }
 
+// What the group led by the speaker at `lead` is playing. Not valid if it isn't.
+static NowPlaying sonosPlaying(const String &lead) {
+  const char *AVT = "/MediaRenderer/AVTransport/Control";
+  const char *ID0 = "<InstanceID>0</InstanceID>";
+  NowPlaying np;
+  String resp;
+  if (!sonosSoap(lead, AVT, "AVTransport", "GetTransportInfo", ID0, resp)) return np;
+  String state = xmlTag(resp, "CurrentTransportState");
+  if (state != "PLAYING") {
+    Serial.printf("SONOS: %s %s\n", lead.c_str(), state.c_str());
+    return np;
+  }
+  if (!sonosSoap(lead, AVT, "AVTransport", "GetPositionInfo", ID0, resp)) return np;
+
+  String uri    = xmlUnescape(xmlTag(resp, "TrackURI"));
+  String meta   = xmlUnescape(xmlTag(resp, "TrackMetaData"));
+  String title  = asciiFold(xmlTag(meta, "dc:title"));
+  String artist = asciiFold(xmlTag(meta, "dc:creator"));
+  String radio  = asciiFold(xmlTag(meta, "r:streamContent"));  // "ARTIST - TITLE" on some stations
+  if (title.startsWith("x-")) title = "";                       // some stations put the stream URL here
+  if (radio.startsWith("ZPSTR_")) radio = "";                   // "ZPSTR_BUFFERING" and the like
+
+  if (title.length() && artist.length()) {
+    np.who  = artist;
+    np.what = sonosCleanTitle(title);
+  } else if (radio.length()) {
+    int dash = radio.indexOf(" - ");
+    np.who  = dash < 0 ? "" : radio.substring(0, dash);
+    np.what = dash < 0 ? radio : radio.substring(dash + 3);
+  } else if (uri.indexOf("NPROne=true") >= 0) {
+    sonosNpr(uri, np);
+  } else {
+    np.what = sonosCleanTitle(title);
+  }
+  np.valid = np.who.length() || np.what.length();
+  return np;
+}
+
 static void fetchSonos() {
   static RefetchTimer findTimer;
   g_sonos.valid = false;
@@ -189,46 +225,19 @@ static void fetchSonos() {
     g_sonosIp = "";  // gone or moved -- search again
     return;
   }
-  String lead = sonosLeadIp(xmlUnescape(xmlTag(resp, "ZoneGroupState")));
-  if (!lead.length()) {
-    Serial.println("SONOS: room not found");
+  String layout = xmlUnescape(xmlTag(resp, "ZoneGroupState"));
+
+  String asked;  // leads already tried: rooms in one group share theirs
+  for (const char *room : SONOS_ROOMS) {
+    String lead = sonosLeadIp(layout, room);
+    if (!lead.length() || asked.indexOf(lead + " ") >= 0) continue;
+    asked += lead + " ";
+    g_sonos = sonosPlaying(lead);
+    if (!g_sonos.valid) continue;
+    Serial.printf("SONOS: %s: %s / %s\n", room, g_sonos.who.c_str(), g_sonos.what.c_str());
     return;
   }
-
-  const char *AVT = "/MediaRenderer/AVTransport/Control";
-  const char *ID0 = "<InstanceID>0</InstanceID>";
-  if (!sonosSoap(lead, AVT, "AVTransport", "GetTransportInfo", ID0, resp)) return;
-  String state = xmlTag(resp, "CurrentTransportState");
-  if (state != "PLAYING") {
-    Serial.printf("SONOS: %s\n", state.c_str());
-    return;
-  }
-  if (!sonosSoap(lead, AVT, "AVTransport", "GetPositionInfo", ID0, resp)) return;
-
-  String uri    = xmlUnescape(xmlTag(resp, "TrackURI"));
-  String meta   = xmlUnescape(xmlTag(resp, "TrackMetaData"));
-  String title  = asciiFold(xmlTag(meta, "dc:title"));
-  String artist = asciiFold(xmlTag(meta, "dc:creator"));
-  String radio  = asciiFold(xmlTag(meta, "r:streamContent"));  // "ARTIST - TITLE" on some stations
-  if (title.startsWith("x-")) title = "";                       // some stations put the stream URL here
-  if (radio.startsWith("ZPSTR_")) radio = "";                   // "ZPSTR_BUFFERING" and the like
-
-  NowPlaying np;
-  if (title.length() && artist.length()) {
-    np.who  = artist;
-    np.what = sonosCleanTitle(title);
-  } else if (radio.length()) {
-    int dash = radio.indexOf(" - ");
-    np.who  = dash < 0 ? "" : radio.substring(0, dash);
-    np.what = dash < 0 ? radio : radio.substring(dash + 3);
-  } else if (uri.indexOf("NPROne=true") >= 0) {
-    sonosNpr(uri, np);
-  } else {
-    np.what = sonosCleanTitle(title);
-  }
-  np.valid = np.who.length() || np.what.length();
-  g_sonos = np;
-  Serial.printf("SONOS: %s / %s\n", np.who.c_str(), np.what.c_str());
+  if (!asked.length()) Serial.println("SONOS: rooms not found");
 }
 
 // PLAYING, then who (artist / show) and what (song / episode).

@@ -1,0 +1,3 @@
+POST http://192.0.2.33:1400/MediaRenderer/AVTransport/Control <?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetPositionInfo xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"><InstanceID>0</InstanceID></u:GetPositionInfo></s:Body></s:Envelope>
+200
+<TrackMetaData>&lt;item&gt;&lt;dc:title&gt;Sofa Song&lt;/dc:title&gt;&lt;dc:creator&gt;The Living Five&lt;/dc:creator&gt;&lt;/item&gt;</TrackMetaData><TrackURI>x-sonos-vli:RINCON_0:1,airplay:0</TrackURI>

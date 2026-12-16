@@ -166,7 +166,8 @@ const Team TEAMS[] = {
 const char *const HOROSCOPE_SIGNS[] = {"virgo", "capricorn", "aquarius"};
 
 // --- Sonos ------------------------------------------------------------------------
-// Show what's playing in the group that has one of these rooms.
+// Show what's playing in these rooms, however they're grouped. If they're
+// playing different things, the first one wins.
 const char *const SONOS_ROOMS[] = { "Living Room", "Dining Room" };
 
 // --- Messages (ntfy.sh; the topic is in secrets.h) --------------------------------
