@@ -22,7 +22,7 @@ Every cycle, when there's something to say:
 - **ntfy messages**: the latest one sent to your [ntfy.sh](https://ntfy.sh) topic, for 12h.
   `curl -d "Dinner's ready" ntfy.sh/<topic>`, and `-H "Priority: urgent"` makes it an alert for an hour.
   Or `tools/say "Dinner's ready"`, with `-u` for urgent. It looks for the topic in `$NTFY_TOPIC`, then in
-  `~/code/andysbullshitdisplay/include/secrets.h`.
+  `~/code/andysbullshitdisplay/include/secrets.h`. `tools/cleartopic.sh` deletes them all.
 - **Plane on approach**: the airliner about to land at LGA — flight, airline, type, altitude, origin.
 - **Sonos**: what's playing in the living or dining room, asked of the speakers themselves.
 

@@ -8,7 +8,7 @@ The version number is `VERSION` in `src/config.h`.
 - Plane routes come from adsb.lol's daily files instead of its API: faster, and right more often.
 - A plane whose route is nonsense shows without its origin, rather than not at all. Only JFK and Newark traffic is hidden.
 - The plane flies in, towing its name.
-- `tools/say` puts a message on the display.
+- `tools/say` puts a message on the display, and `tools/cleartopic.sh` takes them all off. Deleted urgent messages stop blinking.
 - Christmas days-left shows every other cycle. `DEMO_LOOP` repeats `DEMO_FEEDS` forever.
 - The moon's on the moon: one each side of the title, growing from new into tonight's.
 

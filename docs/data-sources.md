@@ -16,6 +16,10 @@ refetch times live at the top of each file in `src/feeds/`.
   (with fractional seconds — `isoToEpoch()` handles that). Needs a free key
   (<https://register.developer.obanyc.com/>). One stop's response is a few KB,
   parsed whole (no filter). Empty overnight when nothing's tracked.
+- **ntfy messages**: [`ntfy.sh/<topic>/json?poll=1&since=latest`](https://docs.ntfy.sh/subscribe/api/) — one event
+  per line, oldest first, kept 12h. A deleted message stays in there, with a `message_delete` event after it whose
+  `sequence_id` is the message's `id`. `since=latest` returns that event if it's the last thing that happened, but
+  `&priority=5` leaves it out, so urgent messages are picked out on our side.
 - **Plane positions**: [`opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{nm}`](https://github.com/adsbfi/opendata)
   — free, no key, personal use only, **one request a second** (`fetchAdsb()` waits its turn), and they ask
   for a credit with a link. Errors count towards a temporary block. Returns an `ac[]` array; we keep

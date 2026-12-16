@@ -1,3 +1,6 @@
-GET https://ntfy.sh/NTFY_TOPIC/json?poll=1&since=3600s&priority=5
+GET https://ntfy.sh/NTFY_TOPIC/json?poll=1&since=3600s
 200
-{"event": "message", "time": 1789235400, "title": "Door", "message": "Someone\nis here", "priority": 5}
+{"id": "door", "event": "message", "time": 1789235400, "title": "Door", "message": "Someone\nis here", "priority": 5}
+{"id": "bath", "event": "message", "time": 1789235500, "message": "The bath is leaking", "priority": 5}
+{"id": "gone", "event": "message_delete", "time": 1789235600, "sequence_id": "bath"}
+{"id": "dinner", "event": "message", "time": 1789235700, "message": "Dinner\u2019s ready"}
