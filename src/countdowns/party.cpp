@@ -1,5 +1,6 @@
 #include "countdowns/countdowns.h"
 
+// this is a helper to do a cool display for the actual countdowns.
 // Every transition in turn brings each of `frames` (up to 7 columns, so the
 // last can shake) in over the one before, gives the last a shake, pulse or
 // arrow, and takes it out to blank. Then the first slides in, `banner`
