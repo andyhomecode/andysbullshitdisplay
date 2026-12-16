@@ -171,15 +171,18 @@ static void showJet() {
   const int JET_LEN = sizeof(JET) / sizeof(JET[0]), BEACON = 2;
   const String banner = "AIRPLANE";
 
-  uint16_t reel[8 + JET_LEN + 8], segs[8];  // what's up now, the jet, the banner
+  const int GAP = 8;  // empty sky ahead of the nose, so the old text is gone before it shows up
+  const int JET_AT = 8 + GAP;
+
+  uint16_t reel[JET_AT + JET_LEN + 8] = {}, segs[8];  // what's up now, the gap, the jet, the banner
   glyphsOf(g_frame, reel);
-  memcpy(reel + 8, JET, sizeof(JET));
-  glyphsOf(banner, reel + 8 + JET_LEN);
+  memcpy(reel + JET_AT, JET, sizeof(JET));
+  glyphsOf(banner, reel + JET_AT + JET_LEN);
 
   fadeBrightnessBoth(BRIGHT_FULL, 8);
-  for (int at = 1; at <= 8 + JET_LEN; at++) {
+  for (int at = 1; at <= JET_AT + JET_LEN; at++) {
     memcpy(segs, reel + at, sizeof(segs));
-    int beacon = 8 + BEACON - at;
+    int beacon = JET_AT + BEACON - at;
     if (beacon >= 0 && beacon < 8 && at % 3 == 0) segs[beacon] |= ALPHANUM_SEG_DP;
     writeSegs(segs);
     delay(130);

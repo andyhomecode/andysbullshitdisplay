@@ -21,10 +21,10 @@ ntfy
     1.4s  |MESSAGE |
     4.7s  |Dinner's ready|
 plane
-    0.4s  |       ▒▒▒.|
-    0.3s  |    ▒▒▒▒▒|
-    0.3s  | ▒▒▒▒▒--A|
-    1.8s  |▒▒▒--AIRPLANE|
+    1.4s  |        ▒▒▒|
+    0.3s  |   ▒▒▒▒▒-|
+    0.3s  |▒▒▒▒▒--AI|
+    1.8s  |▒.▒▒--AIRPLANE|
     3.1s  |AAL 1389|
     2.1s  |American|
     3.7s  |Airbus A321|
@@ -85,10 +85,10 @@ tide
     4.0s  |3-31pm 0.4ft|
 --- planes: to LGA, on a nonsense route (no origin), to JFK (hidden)
 plane
-    0.4s  |       ▒▒▒.|
-    0.3s  |    ▒▒▒▒▒|
-    0.3s  | ▒▒▒▒▒--A|
-    1.8s  |▒▒▒--AIRPLANE|
+    1.4s  |        ▒▒▒|
+    0.3s  |   ▒▒▒▒▒-|
+    0.3s  |▒▒▒▒▒--AI|
+    1.8s  |▒.▒▒--AIRPLANE|
     3.1s  |AAL 1389|
     2.1s  |American|
     3.7s  |Airbus A321|
@@ -96,10 +96,10 @@ plane
     4.3s  |FROM MIA MIAMI|
     3.0s  |AAL 1389|
 plane
-    0.4s  |       ▒▒▒.|
-    0.3s  |    ▒▒▒▒▒|
-    0.3s  | ▒▒▒▒▒--A|
-    1.8s  |▒▒▒--AIRPLANE|
+    1.4s  |        ▒▒▒|
+    0.3s  |   ▒▒▒▒▒-|
+    0.3s  |▒▒▒▒▒--AI|
+    1.8s  |▒.▒▒--AIRPLANE|
     3.1s  |SWA 100 |
     3.5s  |South West|
     4.3s  |Boeing 737-800|
